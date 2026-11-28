@@ -22,6 +22,6 @@ Eine vorhandene Datei wird nur mit `overwrite` TRUE ersetzt (SCHEMATIC\_EXISTS).
 ```c0de
 CALL c0de_paint/schematics/EXPORT_SCHEMATIC
   PARAMETER canvas copy ;
-  PARAMETER file "copies/town_hall.litematic" ;
+  PARAMETER file "town_hall.litematic" ;
   PARAMETER overwrite TRUE ;
 ```

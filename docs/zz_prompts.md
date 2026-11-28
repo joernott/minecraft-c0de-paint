@@ -144,3 +144,5 @@ The function encounters problems with chunks that are not loaded. Please handle 
 hoew do I tell the program to ignore blocks that don't exist in game?
 
 my tests were fine. Please also add support for Axioms .ab files and add an EXPORT_SCHEMATIC function. the main cpaint library should also get two functions "LOD_CANVAS" and "SAVE_CANVAS" that store a canvas as yaml file with the suffix ".canvas" into the schematic folder
+
+your example shows "plans/house". I would like you to actually refuse any file name that contains characters like ":", "/" or "\" in it. When reading or writing canvasses or schematics, there should be no way of escaping the schematics folder

@@ -888,7 +888,7 @@ CALL c0de_paint/cpaint/CANVAS_FROM_WORLD
 
 ## Canvas files
 
-SAVE_CANVAS writes a canvas into a file and LOAD_CANVAS reads it again, so a program can keep a plan and build it later or somewhere else. The files have the extension `.canvas` and lie in the folder `schematics` like the schematics; they go to and come from the client of the player who runs the process in the same way (see Schematics: where the files are, and names). A name without `.canvas` gets it: "plans/house" is "plans/house.canvas". A canvas comes back as it was saved: the coordinates of its voxels, their blocks, states and data.
+SAVE_CANVAS writes a canvas into a file and LOAD_CANVAS reads it again, so a program can keep a plan and build it later or somewhere else. The files have the extension `.canvas` and lie in the folder `schematics` like the schematics; they go to and come from the client of the player who runs the process in the same way (see Schematics: where the files are, and names). A name without `.canvas` gets it: "house" is "house.canvas". A canvas comes back as it was saved: the coordinates of its voxels, their blocks, states and data.
 
 Errors of the files are constants of both libraries, so c0de_paint/cpaint/SCHEMATIC_NOT_FOUND is the same as c0de_paint/schematics/SCHEMATIC_NOT_FOUND.
 
@@ -924,7 +924,7 @@ Writes the canvas into a file. A file that exists is only replaced with `overwri
 ```c0de
 CALL c0de_paint/cpaint/SAVE_CANVAS
     PARAMETER canvas house ;
-    PARAMETER file "plans/house" ;
+    PARAMETER file "house" ;
 ```
 
 ### LOAD_CANVAS
@@ -940,7 +940,7 @@ Reads a canvas from a file. A file that isn't a canvas file raises SCHEMATIC_INV
 
 ```c0de
 CALL c0de_paint/cpaint/LOAD_CANVAS
-    PARAMETER file "plans/house" ;
+    PARAMETER file "house" ;
     RESULT result house
 ```
 
@@ -950,7 +950,7 @@ The library c0de_paint/schematics reads the schematics that players save with Li
 
 **Where the files are.** The mods save schematics in the folder `schematics` of the game folder of the player (Axiom keeps its blueprints in a folder of its own; copy them into `schematics`). On a server, that folder is on the computer of the player, so the **client of the player who runs the process** reads the file and sends it to the server; the process waits on its CALL line meanwhile. EXPORT_SCHEMATIC goes the other way: the server sends the file, and the client saves it. The player must be online and have c0de paint installed (CLIENT_UNAVAILABLE). Every player decides on their own computer whether their client reads and writes files: `allowSchematics` and `allowSchematicWrites` in `config/c0de_paint-client.properties` (both default true; with false, SCHEMATICS_DISABLED). In single player, server and client are the same computer.
 
-**Names.** A file is named relative to the folder `schematics`, with `/` between folders, like "castles/keep.litematic". Names that leave the folder (`..`, absolute paths, drive letters) or contain hidden characters raise INVALID_ARGUMENT.
+**Names.** A file is a plain name in the folder `schematics` itself, like "keep.litematic"; subfolders aren't used. Names with `/`, `\` or `:` or other characters that file names can't have (`* ? " < > |`), names that start or end with a dot or a space, names that Windows reserves for devices (like "CON.nbt") and names with hidden characters raise INVALID_ARGUMENT. Files that are links aren't read, written or listed. So no name reaches a file outside of the folder.
 
 **What a schematic becomes.** The blocks with their states and the data of their block entities (the text of signs, the items of chests, the settings of machines), the minimum corner at voxel 0,0,0; the regions of a `.litematic` keep their places to each other. Air stays not set. A blueprint of Axiom is stored in sections of 16×16×16; its blocks keep their places to each other, and the minimum corner of its blocks becomes 0,0,0. Entities (item frames, armor stands) are left out and counted. Schematics of older Minecraft versions are upgraded like Minecraft upgrades its worlds, so renamed blocks come out with their new names; files from before Minecraft 1.13 aren't read. A schematic larger than a canvas (canvasMin, canvasMax; with the defaults 256 blocks on every axis, from 0 to 255) raises SCHEMATIC_TOO_LARGE, a file larger than `maxSchematicSize` too.
 
@@ -974,7 +974,7 @@ The schematic as a canvas.
 VARIABLE swap HASH STRING
 ASSIGN swap["create:andesite_casing"] "stripped_spruce_log" ;
 CALL c0de_paint/schematics/SCHEMATIC_LOAD
-    PARAMETER file "castles/keep.litematic" ;
+    PARAMETER file "keep.litematic" ;
     PARAMETER replace swap ;
     RESULT result keep
 ```
@@ -994,7 +994,7 @@ The items that RENDER_CANVAS takes to build the schematic, as a HASH from item i
 
 ```c0de
 CALL c0de_paint/schematics/SCHEMATIC_MATERIALS
-    PARAMETER file "castles/keep.litematic" ;
+    PARAMETER file "keep.litematic" ;
     RESULT result shopping_list
 ```
 
@@ -1019,18 +1019,16 @@ CALL c0de_paint/schematics/SCHEMATIC_MISSING
 
 ### SCHEMATIC_LIST
 
-The schematics and canvas files in a folder of `schematics` and its subfolders, sorted, as names that the other functions take: `.litematic`, `.nbt` and `.bp` for the functions of c0de_paint/schematics, `.canvas` for LOAD_CANVAS.
+The schematics and canvas files in the folder `schematics`, sorted, as names that the other functions take: `.litematic`, `.nbt` and `.bp` for the functions of c0de_paint/schematics, `.canvas` for LOAD_CANVAS. Subfolders aren't listed.
 
 **Parameters and results**
 
-- `folder` STRING: the folder (optional, default the folder `schematics` itself)
 - result `result` ARRAY STRING: the names
 
 **Example**
 
 ```c0de
 CALL c0de_paint/schematics/SCHEMATIC_LIST
-    PARAMETER folder "castles" ;
     RESULT result names
 ```
 
@@ -1051,7 +1049,7 @@ A file that exists is only replaced with `overwrite` TRUE (SCHEMATIC_EXISTS). An
 ```c0de
 CALL c0de_paint/schematics/EXPORT_SCHEMATIC
     PARAMETER canvas copy ;
-    PARAMETER file "copies/town_hall.litematic" ;
+    PARAMETER file "town_hall.litematic" ;
     PARAMETER overwrite TRUE ;
 ```
 
@@ -1177,14 +1175,14 @@ BEGIN
         RESULT result copy
     CALL c0de_paint/cpaint/SAVE_CANVAS
         PARAMETER canvas copy ;
-        PARAMETER file "copies/building" ;
+        PARAMETER file "building" ;
         PARAMETER overwrite TRUE ;
     CALL c0de_paint/schematics/EXPORT_SCHEMATIC
         PARAMETER canvas copy ;
-        PARAMETER file "copies/building.litematic" ;
+        PARAMETER file "building.litematic" ;
         PARAMETER overwrite TRUE ;
     CALL c0de_paint/cpaint/LOAD_CANVAS
-        PARAMETER file "copies/building" ;
+        PARAMETER file "building" ;
         RESULT result plan
     CALL c0de_paint/cpaint/RENDER_CANVAS
         PARAMETER canvas plan ;

@@ -23,7 +23,7 @@ The schematic as a canvas.
 VARIABLE swap HASH STRING
 ASSIGN swap["create:andesite_casing"] "stripped_spruce_log" ;
 CALL c0de_paint/schematics/SCHEMATIC_LOAD
-  PARAMETER file "castles/keep.litematic" ;
+  PARAMETER file "keep.litematic" ;
   PARAMETER replace swap ;
   RESULT result keep
 ```

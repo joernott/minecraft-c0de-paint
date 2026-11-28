@@ -22,7 +22,7 @@ class SchematicsLibraryTest {
     void folder() {
         Programs.SCHEMATICS.clear();
         Programs.SCHEMATICS.put("gate.nbt", gate());
-        Programs.SCHEMATICS.put("castles/keep.nbt", gate());
+        Programs.SCHEMATICS.put("keep.nbt", gate());
     }
 
     @AfterEach
@@ -129,7 +129,7 @@ class SchematicsLibraryTest {
                 """
                 VARIABLE swap HASH STRING
                 CALL c0de_paint/schematics/SCHEMATIC_MATERIALS
-                    PARAMETER file "castles/keep.nbt" ;
+                    PARAMETER file "keep.nbt" ;
                     RESULT result items
                     RESULT without_item without
                 CALL c0de_paint/schematics/SCHEMATIC_MISSING
@@ -161,9 +161,9 @@ class SchematicsLibraryTest {
                 VARIABLE back TYPE c0de_paint/cpaint/CANVAS
                 VARIABLE n INTEGER
                 VARIABLE files HASH STRING
-                ASSIGN files["copies/gate.litematic"] "" ;
-                ASSIGN files["copies/gate.nbt"] "" ;
-                ASSIGN files["copies/gate.bp"] "" ;
+                ASSIGN files["gate_copy.litematic"] "" ;
+                ASSIGN files["gate_copy.nbt"] "" ;
+                ASSIGN files["gate_copy.bp"] "" ;
                 CALL c0de_paint/schematics/SCHEMATIC_LOAD
                     PARAMETER file "gate.nbt" ;
                     RESULT result c
@@ -182,20 +182,19 @@ class SchematicsLibraryTest {
                 END EACH
                 CALL c0de_paint/cpaint/SAVE_CANVAS
                     PARAMETER canvas c ;
-                    PARAMETER file "copies/gate" ;
+                    PARAMETER file "gate_copy" ;
                 CALL c0de_paint/cpaint/SAVE_CANVAS
                     PARAMETER canvas c ;
-                    PARAMETER file "copies/gate.canvas" ;
+                    PARAMETER file "gate_copy.canvas" ;
                     PARAMETER overwrite TRUE ;
                 CALL c0de_paint/cpaint/LOAD_CANVAS
-                    PARAMETER file "copies/gate" ;
+                    PARAMETER file "gate_copy" ;
                     RESULT result back
                 CALL c0de_paint/cpaint/CANVAS_COUNT
                     PARAMETER canvas back ;
                     RESULT result n
-                ASSIGN counts["copies/gate.canvas"] n ;
+                ASSIGN counts["gate_copy.canvas"] n ;
                 CALL c0de_paint/schematics/SCHEMATIC_LIST
-                    PARAMETER folder "copies" ;
                     RESULT result names
                 """);
         Map<String, Value> counts = ((HashValue) results.get("counts")).elements();
@@ -203,10 +202,12 @@ class SchematicsLibraryTest {
         counts.forEach((file, count) -> assertEquals(new IntegerValue(6), count, file));
         assertEquals(
                 List.of(
-                        new StringValue("copies/gate.bp"),
-                        new StringValue("copies/gate.canvas"),
-                        new StringValue("copies/gate.litematic"),
-                        new StringValue("copies/gate.nbt")),
+                        new StringValue("gate.nbt"),
+                        new StringValue("gate_copy.bp"),
+                        new StringValue("gate_copy.canvas"),
+                        new StringValue("gate_copy.litematic"),
+                        new StringValue("gate_copy.nbt"),
+                        new StringValue("keep.nbt")),
                 ((ArrayValue) results.get("names")).elements());
     }
 
@@ -256,18 +257,60 @@ class SchematicsLibraryTest {
 
     @Test
     void theFolderIsListed() {
-        Map<String, Value> results =
-                Programs.results("    RESULT all ARRAY STRING\n    RESULT castles ARRAY STRING\n", """
+        Map<String, Value> results = Programs.results("    RESULT all ARRAY STRING\n", """
                 CALL c0de_paint/schematics/SCHEMATIC_LIST
                     RESULT result all
-                CALL c0de_paint/schematics/SCHEMATIC_LIST
-                    PARAMETER folder "castles" ;
-                    RESULT result castles
                 """);
         assertEquals(
-                List.of(new StringValue("castles/keep.nbt"), new StringValue("gate.nbt")),
+                List.of(new StringValue("gate.nbt"), new StringValue("keep.nbt")),
                 ((ArrayValue) results.get("all")).elements());
-        assertEquals(List.of(new StringValue("castles/keep.nbt")), ((ArrayValue) results.get("castles")).elements());
+    }
+
+    /** Names are plain file names in the folder schematics: no folders, drives or devices (task 9.13). */
+    @Test
+    void namesStayInTheFolder() {
+        for (String name : List.of(
+                "castles/keep.nbt",
+                "castles\\\\keep.nbt",
+                "../keep.nbt",
+                "..",
+                "C:keep.nbt",
+                "keep.nbt:stream",
+                "/keep.nbt",
+                "CON.nbt",
+                "nul.litematic",
+                "keep.nbt.",
+                " keep.nbt",
+                ".keep.nbt",
+                "ke*p.nbt")) {
+            Programs.crashes(PaintError.INVALID_ARGUMENT.code(), """
+                    CALL c0de_paint/schematics/SCHEMATIC_MISSING
+                        PARAMETER file "%s" ;
+                    """.formatted(name));
+            if (name.endsWith(".")) {
+                // SAVE_CANVAS adds .canvas to "keep.canvas.", which is a plain name in the folder
+                continue;
+            }
+            Programs.crashes(PaintError.INVALID_ARGUMENT.code(), """
+                    VARIABLE c TYPE c0de_paint/cpaint/CANVAS
+                    CALL c0de_paint/cpaint/SAVE_CANVAS
+                        PARAMETER canvas c ;
+                        PARAMETER file "%s" ;
+                    """.formatted(
+                            name.replace(".nbt", ".canvas").replace(".litematic", ".canvas")));
+        }
+        Programs.crashes(PaintError.INVALID_ARGUMENT.code(), """
+                VARIABLE c TYPE c0de_paint/cpaint/CANVAS
+                CALL c0de_paint/schematics/EXPORT_SCHEMATIC
+                    PARAMETER canvas c ;
+                    PARAMETER file "plans/house.nbt" ;
+                """);
+        Programs.crashes(PaintError.INVALID_ARGUMENT.code(), """
+                VARIABLE c TYPE c0de_paint/cpaint/CANVAS
+                CALL c0de_paint/cpaint/LOAD_CANVAS
+                    PARAMETER file "plans\\\\house" ;
+                    RESULT result c
+                """);
     }
 
     @Test

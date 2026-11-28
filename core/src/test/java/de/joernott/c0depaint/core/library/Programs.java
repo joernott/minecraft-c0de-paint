@@ -50,10 +50,8 @@ public final class Programs {
         }
 
         @Override
-        public NativeResult list(NativeCall call, String folder, Function<List<String>, NativeResult> then) {
-            return then.apply(SCHEMATICS.keySet().stream()
-                    .filter(name -> folder.isEmpty() || name.startsWith(folder + "/"))
-                    .toList());
+        public NativeResult list(NativeCall call, Function<List<String>, NativeResult> then) {
+            return then.apply(List.copyOf(SCHEMATICS.keySet()));
         }
 
         @Override

@@ -20,5 +20,5 @@ Writes the canvas into a file. A file that exists is only replaced with `overwri
 ```c0de
 CALL c0de_paint/cpaint/SAVE_CANVAS
   PARAMETER canvas house ;
-  PARAMETER file "plans/house" ;
+  PARAMETER file "house" ;
 ```

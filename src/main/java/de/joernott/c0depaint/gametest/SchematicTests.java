@@ -70,8 +70,7 @@ public final class SchematicTests {
     private static Path folder() {
         try {
             Path folder = Files.createTempDirectory("c0de-paint-schematics");
-            Files.createDirectories(folder.resolve("old"));
-            Files.write(folder.resolve("old/garden.nbt"), oldStructure());
+            Files.write(folder.resolve("garden.nbt"), oldStructure());
             return folder;
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -97,7 +96,7 @@ public final class SchematicTests {
                 CALL c0de_paint/schematics/SCHEMATIC_LIST
                     RESULT result names
                 CALL c0de_paint/schematics/SCHEMATIC_LOAD
-                    PARAMETER file "old/garden.nbt" ;
+                    PARAMETER file "garden.nbt" ;
                     RESULT result c
                 CALL c0de_paint/cpaint/CANVAS_GET
                     PARAMETER canvas c ;
@@ -111,10 +110,10 @@ public final class SchematicTests {
                     RESULT result b
                 ASSIGN sign b.data ;
                 CALL c0de_paint/schematics/SCHEMATIC_MATERIALS
-                    PARAMETER file "old/garden.nbt" ;
+                    PARAMETER file "garden.nbt" ;
                     RESULT result items
                 CALL c0de_paint/schematics/SCHEMATIC_MISSING
-                    PARAMETER file "old/garden.nbt" ;
+                    PARAMETER file "garden.nbt" ;
                     RESULT result missing
             END FUNCTION
             """;
@@ -134,7 +133,7 @@ public final class SchematicTests {
                     cursor.state() == CursorState.FINISHED, "The program didn't finish: " + cursor.error());
             Map<String, Value> results = cursor.results();
             helper.assertTrue(
-                    ((ArrayValue) results.get("names")).elements().equals(List.of(new StringValue("old/garden.nbt"))),
+                    ((ArrayValue) results.get("names")).elements().equals(List.of(new StringValue("garden.nbt"))),
                     "The list is " + results.get("names"));
             helper.assertTrue(
                     results.get("grass").equals(new StringValue("minecraft:short_grass")),
@@ -170,11 +169,11 @@ public final class SchematicTests {
                 VARIABLE files HASH STRING
                 VARIABLE swap HASH STRING
                 ASSIGN swap["create:shaft"] "" ;
-                ASSIGN files["copies/garden.litematic"] "" ;
-                ASSIGN files["copies/garden.nbt"] "" ;
-                ASSIGN files["copies/garden.bp"] "" ;
+                ASSIGN files["garden_copy.litematic"] "" ;
+                ASSIGN files["garden_copy.nbt"] "" ;
+                ASSIGN files["garden_copy.bp"] "" ;
                 CALL c0de_paint/schematics/SCHEMATIC_LOAD
-                    PARAMETER file "old/garden.nbt" ;
+                    PARAMETER file "garden.nbt" ;
                     PARAMETER replace swap ;
                     RESULT result c
                 EACH file files
@@ -192,14 +191,14 @@ public final class SchematicTests {
                 END EACH
                 CALL c0de_paint/cpaint/SAVE_CANVAS
                     PARAMETER canvas c ;
-                    PARAMETER file "copies/garden" ;
+                    PARAMETER file "garden_copy" ;
                 CALL c0de_paint/cpaint/LOAD_CANVAS
-                    PARAMETER file "copies/garden" ;
+                    PARAMETER file "garden_copy" ;
                     RESULT result back
                 CALL c0de_paint/cpaint/CANVAS_COUNT
                     PARAMETER canvas back ;
                     RESULT result n
-                ASSIGN counts["copies/garden.canvas"] n ;
+                ASSIGN counts["garden_copy.canvas"] n ;
                 CALL c0de_paint/cpaint/CANVAS_COUNT
                     PARAMETER canvas c ;
                     RESULT result n
@@ -229,7 +228,7 @@ public final class SchematicTests {
                     count.equals(original), file + " has " + count + " voxels instead of " + original));
             Map<String, Object> structure;
             try {
-                structure = Nbt.read(Files.readAllBytes(folder.resolve("copies/garden.nbt")), 1 << 20);
+                structure = Nbt.read(Files.readAllBytes(folder.resolve("garden_copy.nbt")), 1 << 20);
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }

@@ -46,8 +46,8 @@ public final class SchematicsLibrary implements Library {
          */
         NativeResult read(NativeCall call, String name, long maxBytes, Function<byte[], NativeResult> then);
 
-        /** Lists the schematics of a folder and its subfolders, as names relative to {@code schematics}. */
-        NativeResult list(NativeCall call, String folder, Function<List<String>, NativeResult> then);
+        /** Lists the schematics and canvas files of the folder {@code schematics}, by their names. */
+        NativeResult list(NativeCall call, Function<List<String>, NativeResult> then);
 
         /**
          * Writes a file (tasks 9.11 and 9.12) and then returns what {@code then} gives; the process may wait
@@ -66,7 +66,7 @@ public final class SchematicsLibrary implements Library {
             }
 
             @Override
-            public NativeResult list(NativeCall call, String folder, Function<List<String>, NativeResult> then) {
+            public NativeResult list(NativeCall call, Function<List<String>, NativeResult> then) {
                 throw unavailable();
             }
 
@@ -270,17 +270,13 @@ public final class SchematicsLibrary implements Library {
                 Args.function(
                         "SCHEMATIC_LIST",
                         List.of("result"),
-                        call -> {
-                            String folder = SchematicNames.folder(((StringValue) call.argument("folder")).value());
-                            return files.list(call, folder, names -> {
-                                List<StringValue> values = names.stream()
-                                        .sorted()
-                                        .map(StringValue::new)
-                                        .toList();
-                                return NativeResult.of(new ArrayValue(Type.Str.UNLIMITED, values));
-                            });
-                        },
-                        Args.text("folder", "")));
+                        call -> files.list(call, names -> {
+                            List<StringValue> values = names.stream()
+                                    .sorted()
+                                    .map(StringValue::new)
+                                    .toList();
+                            return NativeResult.of(new ArrayValue(Type.Str.UNLIMITED, values));
+                        })));
         return functions;
     }
 

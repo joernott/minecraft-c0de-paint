@@ -29,14 +29,14 @@ BEGIN
     RESULT result copy
   CALL c0de_paint/cpaint/SAVE_CANVAS
     PARAMETER canvas copy ;
-    PARAMETER file "copies/building" ;
+    PARAMETER file "building" ;
     PARAMETER overwrite TRUE ;
   CALL c0de_paint/schematics/EXPORT_SCHEMATIC
     PARAMETER canvas copy ;
-    PARAMETER file "copies/building.litematic" ;
+    PARAMETER file "building.litematic" ;
     PARAMETER overwrite TRUE ;
   CALL c0de_paint/cpaint/LOAD_CANVAS
-    PARAMETER file "copies/building" ;
+    PARAMETER file "building" ;
     RESULT result plan
   CALL c0de_paint/cpaint/RENDER_CANVAS
     PARAMETER canvas plan ;

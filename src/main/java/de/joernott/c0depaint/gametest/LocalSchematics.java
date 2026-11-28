@@ -63,7 +63,7 @@ final class LocalSchematics implements PendingFiles.Channel {
             return;
         }
         answer(server, player, request.id(), () -> request.action() == SchematicRequestPayload.LIST
-                ? SchematicFolder.list(folder, request.name())
+                ? SchematicFolder.list(folder)
                 : SchematicFolder.read(folder, request.name(), request.maxBytes()));
     }
 

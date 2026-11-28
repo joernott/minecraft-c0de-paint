@@ -20,5 +20,5 @@ Schreibt die Leinwand in eine Datei. Eine vorhandene Datei wird nur mit `overwri
 ```c0de
 CALL c0de_paint/cpaint/SAVE_CANVAS
   PARAMETER canvas house ;
-  PARAMETER file "plans/house" ;
+  PARAMETER file "house" ;
 ```

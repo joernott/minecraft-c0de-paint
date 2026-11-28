@@ -91,7 +91,7 @@ public final class ClientSchematics {
         answer(
                 request.id(),
                 () -> request.action() == SchematicRequestPayload.LIST
-                        ? SchematicFolder.list(root, request.name())
+                        ? SchematicFolder.list(root)
                         : SchematicFolder.read(root, request.name(), request.maxBytes()));
     }
 

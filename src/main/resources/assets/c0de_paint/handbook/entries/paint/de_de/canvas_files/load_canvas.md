@@ -18,6 +18,6 @@ Liest eine Leinwand aus einer Datei. Eine Datei, die keine Leinwanddatei ist, l√
 
 ```c0de
 CALL c0de_paint/cpaint/LOAD_CANVAS
-  PARAMETER file "plans/house" ;
+  PARAMETER file "house" ;
   RESULT result house
 ```

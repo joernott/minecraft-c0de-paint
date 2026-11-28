@@ -106,8 +106,8 @@ public final class PendingFiles implements SchematicsLibrary.Files {
     }
 
     @Override
-    public NativeResult list(NativeCall call, String folder, Function<List<String>, NativeResult> then) {
-        return run(call, SchematicRequestPayload.LIST, folder, MAX_LIST_BYTES, null, false, bytes -> {
+    public NativeResult list(NativeCall call, Function<List<String>, NativeResult> then) {
+        return run(call, SchematicRequestPayload.LIST, "", MAX_LIST_BYTES, null, false, bytes -> {
             String text = new String(bytes, StandardCharsets.UTF_8);
             return then.apply(text.isEmpty() ? List.of() : Arrays.asList(text.split("\n")));
         });

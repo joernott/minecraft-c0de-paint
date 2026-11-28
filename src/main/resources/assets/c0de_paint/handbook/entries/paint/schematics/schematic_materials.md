@@ -20,6 +20,6 @@ The items that RENDER\_CANVAS takes to build the schematic, as a HASH from item 
 
 ```c0de
 CALL c0de_paint/schematics/SCHEMATIC_MATERIALS
-  PARAMETER file "castles/keep.litematic" ;
+  PARAMETER file "keep.litematic" ;
   RESULT result shopping_list
 ```

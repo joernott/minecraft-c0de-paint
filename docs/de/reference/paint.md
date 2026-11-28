@@ -888,7 +888,7 @@ CALL c0de_paint/cpaint/CANVAS_FROM_WORLD
 
 ## Leinwanddateien
 
-SAVE_CANVAS schreibt eine Leinwand in eine Datei, und LOAD_CANVAS liest sie wieder, so kann ein Programm einen Plan aufheben und später oder an einem anderen Ort bauen. Die Dateien haben die Endung `.canvas` und liegen wie die Schematics im Ordner `schematics`; sie gehen auf demselben Weg zum Client des Spielers, der den Prozess ausführt, und kommen von dort (siehe Schematics: wo die Dateien liegen, und Namen). Ein Name ohne `.canvas` bekommt die Endung: "plans/house" ist "plans/house.canvas". Eine Leinwand kommt so zurück, wie sie gespeichert wurde: die Koordinaten ihrer Voxel, ihre Blöcke, Zustände und Daten.
+SAVE_CANVAS schreibt eine Leinwand in eine Datei, und LOAD_CANVAS liest sie wieder, so kann ein Programm einen Plan aufheben und später oder an einem anderen Ort bauen. Die Dateien haben die Endung `.canvas` und liegen wie die Schematics im Ordner `schematics`; sie gehen auf demselben Weg zum Client des Spielers, der den Prozess ausführt, und kommen von dort (siehe Schematics: wo die Dateien liegen, und Namen). Ein Name ohne `.canvas` bekommt die Endung: "house" ist "house.canvas". Eine Leinwand kommt so zurück, wie sie gespeichert wurde: die Koordinaten ihrer Voxel, ihre Blöcke, Zustände und Daten.
 
 Die Fehler der Dateien sind Konstanten beider Bibliotheken, c0de_paint/cpaint/SCHEMATIC_NOT_FOUND ist also dasselbe wie c0de_paint/schematics/SCHEMATIC_NOT_FOUND.
 
@@ -924,7 +924,7 @@ Schreibt die Leinwand in eine Datei. Eine vorhandene Datei wird nur mit `overwri
 ```c0de
 CALL c0de_paint/cpaint/SAVE_CANVAS
     PARAMETER canvas house ;
-    PARAMETER file "plans/house" ;
+    PARAMETER file "house" ;
 ```
 
 ### LOAD_CANVAS
@@ -940,7 +940,7 @@ Liest eine Leinwand aus einer Datei. Eine Datei, die keine Leinwanddatei ist, l�
 
 ```c0de
 CALL c0de_paint/cpaint/LOAD_CANVAS
-    PARAMETER file "plans/house" ;
+    PARAMETER file "house" ;
     RESULT result house
 ```
 
@@ -950,7 +950,7 @@ Die Bibliothek c0de_paint/schematics liest die Schematics, die Spieler mit Litem
 
 **Wo die Dateien liegen.** Die Mods speichern Schematics im Ordner `schematics` des Spielordners des Spielers (Axiom hat für seine Blueprints einen eigenen Ordner; kopiere sie nach `schematics`). Auf einem Server liegt dieser Ordner auf dem Computer des Spielers, deshalb liest der **Client des Spielers, der den Prozess ausführt,** die Datei und schickt sie zum Server; der Prozess wartet solange auf seiner CALL-Zeile. EXPORT_SCHEMATIC geht den umgekehrten Weg: Der Server schickt die Datei, und der Client speichert sie. Der Spieler muss online sein und c0de paint installiert haben (CLIENT_UNAVAILABLE). Jeder Spieler entscheidet auf seinem Computer, ob sein Client Dateien liest und schreibt: `allowSchematics` und `allowSchematicWrites` in `config/c0de_paint-client.properties` (beide Vorgabe true; mit false SCHEMATICS_DISABLED). Im Einzelspieler sind Server und Client derselbe Computer.
 
-**Namen.** Eine Datei wird relativ zum Ordner `schematics` benannt, mit `/` zwischen Ordnern, etwa "castles/keep.litematic". Namen, die den Ordner verlassen (`..`, absolute Pfade, Laufwerksbuchstaben) oder versteckte Zeichen enthalten, lösen INVALID_ARGUMENT aus.
+**Namen.** Eine Datei ist ein einfacher Name im Ordner `schematics` selbst, etwa "keep.litematic"; Unterordner werden nicht benutzt. Namen mit `/`, `\` oder `:` oder anderen Zeichen, die Dateinamen nicht haben können (`* ? " < > |`), Namen, die mit einem Punkt oder Leerzeichen beginnen oder enden, Namen, die Windows für Geräte reserviert (etwa "CON.nbt"), und Namen mit versteckten Zeichen lösen INVALID_ARGUMENT aus. Dateien, die Verknüpfungen sind, werden nicht gelesen, geschrieben oder aufgelistet. So erreicht kein Name eine Datei außerhalb des Ordners.
 
 **Was aus einer Schematic wird.** Die Blöcke mit ihren Zuständen und den Daten ihrer Blockobjekte (der Text von Schildern, die Gegenstände von Truhen, die Einstellungen von Maschinen), die kleinste Ecke auf Voxel 0,0,0; die Regionen einer `.litematic` behalten ihre Lage zueinander. Luft bleibt ungesetzt. Ein Blueprint von Axiom ist in Abschnitten von 16×16×16 gespeichert; seine Blöcke behalten ihre Lage zueinander, und die kleinste Ecke seiner Blöcke wird 0,0,0. Objekte (Rahmen, Rüstungsständer) werden weggelassen und gezählt. Schematics älterer Minecraft-Versionen werden aktualisiert, wie Minecraft seine Welten aktualisiert, umbenannte Blöcke kommen also mit ihren neuen Namen heraus; Dateien von vor Minecraft 1.13 werden nicht gelesen. Eine Schematic, die größer als eine Leinwand ist (canvasMin, canvasMax; mit den Standardwerten 256 Blöcke auf jeder Achse, von 0 bis 255), löst SCHEMATIC_TOO_LARGE aus, ebenso eine Datei, die größer als `maxSchematicSize` ist.
 
@@ -974,7 +974,7 @@ Die Schematic als Leinwand.
 VARIABLE swap HASH STRING
 ASSIGN swap["create:andesite_casing"] "stripped_spruce_log" ;
 CALL c0de_paint/schematics/SCHEMATIC_LOAD
-    PARAMETER file "castles/keep.litematic" ;
+    PARAMETER file "keep.litematic" ;
     PARAMETER replace swap ;
     RESULT result keep
 ```
@@ -994,7 +994,7 @@ Die Gegenstände, die RENDER_CANVAS zum Bauen der Schematic nimmt, als HASH von 
 
 ```c0de
 CALL c0de_paint/schematics/SCHEMATIC_MATERIALS
-    PARAMETER file "castles/keep.litematic" ;
+    PARAMETER file "keep.litematic" ;
     RESULT result shopping_list
 ```
 
@@ -1019,18 +1019,16 @@ CALL c0de_paint/schematics/SCHEMATIC_MISSING
 
 ### SCHEMATIC_LIST
 
-Die Schematics und Leinwanddateien in einem Ordner von `schematics` und seinen Unterordnern, sortiert, als Namen, die die anderen Funktionen nehmen: `.litematic`, `.nbt` und `.bp` für die Funktionen von c0de_paint/schematics, `.canvas` für LOAD_CANVAS.
+Die Schematics und Leinwanddateien im Ordner `schematics`, sortiert, als Namen, die die anderen Funktionen nehmen: `.litematic`, `.nbt` und `.bp` für die Funktionen von c0de_paint/schematics, `.canvas` für LOAD_CANVAS. Unterordner werden nicht aufgelistet.
 
 **Parameter und Ergebnisse**
 
-- `folder` STRING: der Ordner (optional, Vorgabe der Ordner `schematics` selbst)
 - Ergebnis `result` ARRAY STRING: die Namen
 
 **Beispiel**
 
 ```c0de
 CALL c0de_paint/schematics/SCHEMATIC_LIST
-    PARAMETER folder "castles" ;
     RESULT result names
 ```
 
@@ -1051,7 +1049,7 @@ Eine vorhandene Datei wird nur mit `overwrite` TRUE ersetzt (SCHEMATIC_EXISTS). 
 ```c0de
 CALL c0de_paint/schematics/EXPORT_SCHEMATIC
     PARAMETER canvas copy ;
-    PARAMETER file "copies/town_hall.litematic" ;
+    PARAMETER file "town_hall.litematic" ;
     PARAMETER overwrite TRUE ;
 ```
 
@@ -1177,14 +1175,14 @@ BEGIN
         RESULT result copy
     CALL c0de_paint/cpaint/SAVE_CANVAS
         PARAMETER canvas copy ;
-        PARAMETER file "copies/building" ;
+        PARAMETER file "building" ;
         PARAMETER overwrite TRUE ;
     CALL c0de_paint/schematics/EXPORT_SCHEMATIC
         PARAMETER canvas copy ;
-        PARAMETER file "copies/building.litematic" ;
+        PARAMETER file "building.litematic" ;
         PARAMETER overwrite TRUE ;
     CALL c0de_paint/cpaint/LOAD_CANVAS
-        PARAMETER file "copies/building" ;
+        PARAMETER file "building" ;
         RESULT result plan
     CALL c0de_paint/cpaint/RENDER_CANVAS
         PARAMETER canvas plan ;

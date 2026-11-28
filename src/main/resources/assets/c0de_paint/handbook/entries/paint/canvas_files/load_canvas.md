@@ -18,6 +18,6 @@ Reads a canvas from a file. A file that isn't a canvas file raises SCHEMATIC\_IN
 
 ```c0de
 CALL c0de_paint/cpaint/LOAD_CANVAS
-  PARAMETER file "plans/house" ;
+  PARAMETER file "house" ;
   RESULT result house
 ```

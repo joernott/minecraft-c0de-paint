@@ -29,8 +29,8 @@ final class RunnerSchematics implements SchematicsLibrary.Files {
     }
 
     @Override
-    public NativeResult list(NativeCall call, String name, Function<List<String>, NativeResult> then) {
-        String text = new String(SchematicFolder.list(folder, name), StandardCharsets.UTF_8);
+    public NativeResult list(NativeCall call, Function<List<String>, NativeResult> then) {
+        String text = new String(SchematicFolder.list(folder), StandardCharsets.UTF_8);
         return then.apply(text.isEmpty() ? List.of() : Arrays.asList(text.split("\n")));
     }
 

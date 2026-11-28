@@ -77,13 +77,15 @@ class PaintRunnerLibrariesTest {
                 "size", java.util.List.of(1, 1, 1),
                 "palette", java.util.List.of(Map.of("Name", "minecraft:stone")),
                 "blocks", java.util.List.of(Map.of("pos", java.util.List.of(0, 0, 0), "state", 0)))));
-        Files.write(dir.resolve("castles/keep.nbt"), structure);
+        Files.write(dir.resolve("keep.nbt"), structure);
+        // Files in subfolders and other files aren't listed or read
+        Files.write(dir.resolve("castles/hidden.nbt"), structure);
+        Files.writeString(dir.resolve("notes.txt"), "notes");
         RunnerSchematics files = new RunnerSchematics(dir);
         assertEquals(
-                java.util.List.of("castles/keep.nbt"),
+                java.util.List.of("keep.nbt"),
                 files.list(
                                 null,
-                                "",
                                 names -> de.joernott.c0de.core.library.NativeResult.of(
                                         new StringValue(String.join(",", names))))
                         .results()
@@ -95,7 +97,7 @@ class PaintRunnerLibrariesTest {
                 structure.length,
                 files.read(
                                         null,
-                                        "castles/keep.nbt",
+                                        "keep.nbt",
                                         1000,
                                         bytes -> de.joernott.c0de.core.library.NativeResult.of(
                                                 new IntegerValue(bytes.length)))
@@ -104,8 +106,42 @@ class PaintRunnerLibrariesTest {
                                 .equals(new IntegerValue(structure.length))
                         ? structure.length
                         : -1);
+        for (String name : new String[] {"../keep.nbt", "castles/hidden.nbt", "castles\\hidden.nbt", "C:keep.nbt"}) {
+            org.junit.jupiter.api.Assertions.assertThrows(
+                    IllegalArgumentException.class, () -> files.read(null, name, 1000, bytes -> null), name);
+        }
+    }
+
+    /** A link in the folder to a file outside isn't read, listed or written through (task 9.13). */
+    @Test
+    void linksDontLeadOutOfTheFolder(@TempDir Path dir) throws IOException {
+        Path root = Files.createDirectories(dir.resolve("schematics"));
+        Path outside = dir.resolve("secret.nbt");
+        Files.write(outside, new byte[] {1, 2, 3});
+        try {
+            Files.createSymbolicLink(root.resolve("link.nbt"), outside);
+        } catch (UnsupportedOperationException | IOException e) {
+            // Windows without the right to create links: nothing to test
+            org.junit.jupiter.api.Assumptions.abort("links can't be created here: " + e);
+        }
+        RunnerSchematics files = new RunnerSchematics(root);
+        de.joernott.c0depaint.core.PaintException read = org.junit.jupiter.api.Assertions.assertThrows(
+                de.joernott.c0depaint.core.PaintException.class,
+                () -> files.read(null, "link.nbt", 1000, bytes -> null));
+        assertEquals(de.joernott.c0depaint.core.PaintError.SCHEMATIC_NOT_FOUND, read.error());
+        assertEquals(
+                "",
+                files.list(
+                                null,
+                                names -> de.joernott.c0de.core.library.NativeResult.of(
+                                        new StringValue(String.join(",", names))))
+                        .results()
+                        .get("result")
+                        .text());
         org.junit.jupiter.api.Assertions.assertThrows(
-                IllegalArgumentException.class, () -> files.read(null, "../keep.nbt", 1000, bytes -> null));
+                de.joernott.c0depaint.core.PaintException.class,
+                () -> files.write(null, "link.nbt", new byte[] {9}, true, () -> null));
+        assertTrue(java.util.Arrays.equals(new byte[] {1, 2, 3}, Files.readAllBytes(outside)));
     }
 
     @Test
@@ -113,20 +149,22 @@ class PaintRunnerLibrariesTest {
         Path root = dir.resolve("schematics");
         RunnerSchematics files = new RunnerSchematics(root);
         byte[] first = {1, 2, 3};
-        files.write(null, "copies/a.bp", first, false, de.joernott.c0de.core.library.NativeResult::none);
-        assertTrue(java.util.Arrays.equals(first, Files.readAllBytes(root.resolve("copies/a.bp"))));
+        files.write(null, "a.bp", first, false, de.joernott.c0de.core.library.NativeResult::none);
+        assertTrue(java.util.Arrays.equals(first, Files.readAllBytes(root.resolve("a.bp"))));
         de.joernott.c0depaint.core.PaintException exists = org.junit.jupiter.api.Assertions.assertThrows(
                 de.joernott.c0depaint.core.PaintException.class,
-                () -> files.write(null, "copies/a.bp", new byte[] {4}, false, () -> null));
+                () -> files.write(null, "a.bp", new byte[] {4}, false, () -> null));
         assertEquals(de.joernott.c0depaint.core.PaintError.SCHEMATIC_EXISTS, exists.error());
-        files.write(null, "copies/a.bp", new byte[] {4}, true, de.joernott.c0de.core.library.NativeResult::none);
-        assertEquals(1, Files.size(root.resolve("copies/a.bp")));
-        // Only schematics and canvases, only inside the folder, and no leftovers
-        for (String name : new String[] {"../a.bp", "a.txt", "copies/../../a.nbt", "/a.nbt"}) {
+        files.write(null, "a.bp", new byte[] {4}, true, de.joernott.c0de.core.library.NativeResult::none);
+        assertEquals(1, Files.size(root.resolve("a.bp")));
+        // Only schematics and canvases, only directly in the folder, and no leftovers
+        for (String name : new String[] {
+            "../a.bp", "a.txt", "copies/a.nbt", "copies\\a.nbt", "/a.nbt", "C:a.nbt", "a.nbt:x", "CON.nbt", ".a.nbt"
+        }) {
             org.junit.jupiter.api.Assertions.assertThrows(
                     IllegalArgumentException.class, () -> files.write(null, name, first, true, () -> null), name);
         }
-        try (var listed = Files.list(root.resolve("copies"))) {
+        try (var listed = Files.list(root)) {
             assertEquals(
                     java.util.List.of("a.bp"),
                     listed.map(p -> p.getFileName().toString()).toList());
