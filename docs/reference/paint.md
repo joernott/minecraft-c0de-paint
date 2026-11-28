@@ -126,9 +126,9 @@ The server has the file `config/c0de_paint.properties`.
 - `renderBlocksPerTick` (1 to 1024, default 64) is the number of blocks RENDER_CANVAS places per tick.
 - `renderMiningSpeed` (0 to 100, default 1) is how much faster than a player RENDER_CANVAS mines blocks with tools; 0 mines instantly.
 - `canvasVoxelsPerTick` (1024 to 1048576, default 65536) is the number of voxels a drawing function or a transformation processes per tick. Larger work is spread over several ticks while the process waits.
-- `maxSchematicSize` (1024 to 67108864, default 4194304) is the largest schematic file in bytes that c0de_paint/schematics reads.
+- `maxSchematicSize` (1024 to 67108864, default 4194304) is the largest schematic file in bytes that c0de_paint/schematics reads and writes, and the largest canvas file of LOAD_CANVAS and SAVE_CANVAS.
 
-Every client has the file `config/c0de_paint-client.properties` with `allowSchematics` (default true): whether the client reads the schematics of its player for c0de_paint/schematics.
+Every client has the file `config/c0de_paint-client.properties` with `allowSchematics` (default true): whether the client reads the schematics and canvas files of its player for c0de_paint/schematics and LOAD_CANVAS, and `allowSchematicWrites` (default true): whether it writes the files of EXPORT_SCHEMATIC and SAVE_CANVAS.
 
 allowBlockChanges, which RENDER_CANVAS without input needs, is a setting of c0de in `config/c0de.properties` on the server.
 
@@ -886,15 +886,73 @@ CALL c0de_paint/cpaint/CANVAS_FROM_WORLD
     RESULT result copy
 ```
 
+## Canvas files
+
+SAVE_CANVAS writes a canvas into a file and LOAD_CANVAS reads it again, so a program can keep a plan and build it later or somewhere else. The files have the extension `.canvas` and lie in the folder `schematics` like the schematics; they go to and come from the client of the player who runs the process in the same way (see Schematics: where the files are, and names). A name without `.canvas` gets it: "plans/house" is "plans/house.canvas". A canvas comes back as it was saved: the coordinates of its voxels, their blocks, states and data.
+
+Errors of the files are constants of both libraries, so c0de_paint/cpaint/SCHEMATIC_NOT_FOUND is the same as c0de_paint/schematics/SCHEMATIC_NOT_FOUND.
+
+### The file format
+
+The files are YAML, text that you can read and change in an editor:
+
+```yaml
+format: c0de_paint canvas
+version: 1
+palette:
+  - "minecraft:stone_bricks"
+  - "minecraft:oak_stairs[facing=east,half=bottom]"
+rows:
+  - "0 0 0: 0*5 1"
+  - "0 1 0: 0 _*3 0"
+```
+
+`palette` lists the blocks, numbered from 0, as text like in /setblock, with states and data; an id without a namespace is one of `minecraft`. Each entry of `rows` is a row of voxels along the x axis: it starts at the voxel `x y z:`, then follows one entry per voxel, the number of a block of the palette or `_` for a voxel that isn't set, and `*n` repeats an entry n times. Lines that start with `#` are comments.
+
+### SAVE_CANVAS
+
+Writes the canvas into a file. A file that exists is only replaced with `overwrite` TRUE, otherwise SCHEMATIC_EXISTS. The client of the player must allow writing (`allowSchematicWrites`, otherwise SCHEMATICS_DISABLED). A file larger than `maxSchematicSize` raises SCHEMATIC_TOO_LARGE.
+
+**Parameters and results**
+
+- `canvas` TYPE c0de_paint/cpaint/CANVAS: the canvas
+- `file` STRING: the name of the file
+- `overwrite` BOOLEAN: replace a file that exists (optional, default FALSE)
+
+**Example**
+
+```c0de
+CALL c0de_paint/cpaint/SAVE_CANVAS
+    PARAMETER canvas house ;
+    PARAMETER file "plans/house" ;
+```
+
+### LOAD_CANVAS
+
+Reads a canvas from a file. A file that isn't a canvas file raises SCHEMATIC_INVALID, with the row or entry that is wrong in the message; a voxel outside the limits of a canvas raises CANVAS_LIMIT.
+
+**Parameters and results**
+
+- `file` STRING: the name of the file
+- result `result` TYPE c0de_paint/cpaint/CANVAS: the canvas
+
+**Example**
+
+```c0de
+CALL c0de_paint/cpaint/LOAD_CANVAS
+    PARAMETER file "plans/house" ;
+    RESULT result house
+```
+
 ## Schematics
 
-The library c0de_paint/schematics reads the schematics that players save with Litematica (`.litematic`) and Create (`.nbt`, the structure files of Minecraft) into canvases. A program includes it with INCLUDE c0de_paint/schematics, and c0de_paint/cpaint for the canvases.
+The library c0de_paint/schematics reads the schematics that players save with Litematica (`.litematic`), Create (`.nbt`, the structure files of Minecraft) and Axiom (`.bp`, its blueprints) into canvases, and writes canvases as schematics (EXPORT_SCHEMATIC). A program includes it with INCLUDE c0de_paint/schematics, and c0de_paint/cpaint for the canvases.
 
-**Where the files are.** Both mods save schematics in the folder `schematics` of the game folder of the player. On a server, that folder is on the computer of the player, so the **client of the player who runs the process** reads the file and sends it to the server; the process waits on its CALL line meanwhile. The player must be online and have c0de paint installed (CLIENT_UNAVAILABLE). Every player decides on their own computer whether their client reads schematics: `allowSchematics` in `config/c0de_paint-client.properties` (default true; with false, SCHEMATICS_DISABLED). In single player, server and client are the same computer.
+**Where the files are.** The mods save schematics in the folder `schematics` of the game folder of the player (Axiom keeps its blueprints in a folder of its own; copy them into `schematics`). On a server, that folder is on the computer of the player, so the **client of the player who runs the process** reads the file and sends it to the server; the process waits on its CALL line meanwhile. EXPORT_SCHEMATIC goes the other way: the server sends the file, and the client saves it. The player must be online and have c0de paint installed (CLIENT_UNAVAILABLE). Every player decides on their own computer whether their client reads and writes files: `allowSchematics` and `allowSchematicWrites` in `config/c0de_paint-client.properties` (both default true; with false, SCHEMATICS_DISABLED). In single player, server and client are the same computer.
 
 **Names.** A file is named relative to the folder `schematics`, with `/` between folders, like "castles/keep.litematic". Names that leave the folder (`..`, absolute paths, drive letters) or contain hidden characters raise INVALID_ARGUMENT.
 
-**What a schematic becomes.** The blocks with their states and the data of their block entities (the text of signs, the items of chests, the settings of machines), the minimum corner at voxel 0,0,0; the regions of a `.litematic` keep their places to each other. Air stays not set. Entities (item frames, armor stands) are left out and counted. Schematics of older Minecraft versions are upgraded like Minecraft upgrades its worlds, so renamed blocks come out with their new names; files from before Minecraft 1.13 aren't read. A schematic larger than a canvas (canvasMin, canvasMax; with the defaults 256 blocks on every axis, from 0 to 255) raises SCHEMATIC_TOO_LARGE, a file larger than `maxSchematicSize` too.
+**What a schematic becomes.** The blocks with their states and the data of their block entities (the text of signs, the items of chests, the settings of machines), the minimum corner at voxel 0,0,0; the regions of a `.litematic` keep their places to each other. Air stays not set. A blueprint of Axiom is stored in sections of 16×16×16; its blocks keep their places to each other, and the minimum corner of its blocks becomes 0,0,0. Entities (item frames, armor stands) are left out and counted. Schematics of older Minecraft versions are upgraded like Minecraft upgrades its worlds, so renamed blocks come out with their new names; files from before Minecraft 1.13 aren't read. A schematic larger than a canvas (canvasMin, canvasMax; with the defaults 256 blocks on every axis, from 0 to 255) raises SCHEMATIC_TOO_LARGE, a file larger than `maxSchematicSize` too.
 
 **Replacing blocks.** Every function takes the optional parameter `replace`, a HASH STRING from block to block, applied while the file is read. A key is an id like "create:andesite_casing" or an id with states like "oak_stairs[half=top]"; the key with the most matching states wins. The new block keeps the states of the old one that it also has, so stairs keep their direction, and the data unless the new block has data of its own. The value "" leaves the voxels not set.
 
@@ -961,7 +1019,7 @@ CALL c0de_paint/schematics/SCHEMATIC_MISSING
 
 ### SCHEMATIC_LIST
 
-The schematics in a folder of `schematics` and its subfolders, sorted, as names that the other functions take.
+The schematics and canvas files in a folder of `schematics` and its subfolders, sorted, as names that the other functions take: `.litematic`, `.nbt` and `.bp` for the functions of c0de_paint/schematics, `.canvas` for LOAD_CANVAS.
 
 **Parameters and results**
 
@@ -974,6 +1032,27 @@ The schematics in a folder of `schematics` and its subfolders, sorted, as names 
 CALL c0de_paint/schematics/SCHEMATIC_LIST
     PARAMETER folder "castles" ;
     RESULT result names
+```
+
+### EXPORT_SCHEMATIC
+
+Writes a canvas as a schematic into the folder `schematics`, so that Litematica, Create or Axiom can place it. The extension of the name decides the format: `.litematic`, `.nbt` or `.bp`. The minimum corner of the canvas becomes the corner of the schematic. Voxels that aren't set stay empty, so the blocks of the world remain there when the schematic is placed; air is written as air, which removes blocks. The blocks keep their states and data, and the file has the data version of the server, so newer versions of Minecraft upgrade it. Blueprints of Axiom get a gray picture; Axiom draws a new one when you save the blueprint again. Note that the structure blocks of Minecraft only load structures of up to 48 blocks on every axis; Create and the other mods build larger ones.
+
+A file that exists is only replaced with `overwrite` TRUE (SCHEMATIC_EXISTS). An empty canvas raises CANVAS_EMPTY, a file larger than `maxSchematicSize` SCHEMATIC_TOO_LARGE. The client of the player must allow writing (`allowSchematicWrites`).
+
+**Parameters and results**
+
+- `canvas` TYPE c0de_paint/cpaint/CANVAS: the canvas
+- `file` STRING: the name of the schematic
+- `overwrite` BOOLEAN: replace a file that exists (optional, default FALSE)
+
+**Example**
+
+```c0de
+CALL c0de_paint/schematics/EXPORT_SCHEMATIC
+    PARAMETER canvas copy ;
+    PARAMETER file "copies/town_hall.litematic" ;
+    PARAMETER overwrite TRUE ;
 ```
 
 ## Errors
@@ -994,23 +1073,27 @@ Code 1102. The points of a flat shape lie on one line, so they don't define a pl
 
 ### SCHEMATIC_NOT_FOUND
 
-Code 1103, c0de_paint/schematics. There is no schematic or folder with the name in the folder `schematics`.
+Code 1103, c0de_paint/schematics and c0de_paint/cpaint. There is no schematic, canvas file or folder with the name in the folder `schematics`, or the file can't be written there.
 
 ### SCHEMATIC_INVALID
 
-Code 1104, c0de_paint/schematics. The file is not a schematic of Litematica or Create, is from before Minecraft 1.13, or has no region with the name.
+Code 1104, c0de_paint/schematics and c0de_paint/cpaint. The file is not a schematic of Litematica, Create or Axiom or not a canvas file, is from before Minecraft 1.13, or has no region with the name.
 
 ### SCHEMATIC_TOO_LARGE
 
-Code 1105, c0de_paint/schematics. The file is larger than `maxSchematicSize`, or the schematic larger than a canvas.
+Code 1105, c0de_paint/schematics and c0de_paint/cpaint. The file is larger than `maxSchematicSize`, or the schematic larger than a canvas.
 
 ### CLIENT_UNAVAILABLE
 
-Code 1106, c0de_paint/schematics. The player who runs the process is not online, has no c0de paint on the client or doesn't answer within 60 seconds. Processes without such a player (a timer block without owner) can't read schematics.
+Code 1106, c0de_paint/schematics and c0de_paint/cpaint. The player who runs the process is not online, has no c0de paint on the client or doesn't answer within 60 seconds. Processes without such a player (a timer block without owner) can't read or write files.
 
 ### SCHEMATICS_DISABLED
 
-Code 1107, c0de_paint/schematics. The client of the player doesn't read schematics (`allowSchematics` is false).
+Code 1107, c0de_paint/schematics and c0de_paint/cpaint. The client of the player doesn't read files (`allowSchematics` is false) or doesn't write them (`allowSchematicWrites` is false).
+
+### SCHEMATIC_EXISTS
+
+Code 1108, c0de_paint/schematics and c0de_paint/cpaint. EXPORT_SCHEMATIC or SAVE_CANVAS would replace a file that exists, without `overwrite` TRUE.
 
 ### Errors of c0de
 
@@ -1067,6 +1150,45 @@ BEGIN
     CALL c0de_paint/cpaint/RENDER_CANVAS
         PARAMETER canvas c ;
         PARAMETER position at ;
+END FUNCTION
+```
+
+### Keeping a copy of a building
+
+Copies a building into a canvas, keeps it as a canvas file and as a schematic for Litematica, and builds the copy from the file somewhere else.
+
+```c0de
+PROGRAM keep_copy
+NOOP
+INCLUDE c0de/minecraft
+INCLUDE c0de_paint/cpaint
+INCLUDE c0de_paint/schematics
+NOOP
+FUNCTION main
+    PARAMETER from STRUCT c0de/minecraft/POSITION
+    PARAMETER to STRUCT c0de/minecraft/POSITION
+    PARAMETER there STRUCT c0de/minecraft/POSITION
+BEGIN
+    VARIABLE copy TYPE c0de_paint/cpaint/CANVAS
+    VARIABLE plan TYPE c0de_paint/cpaint/CANVAS
+    CALL c0de_paint/cpaint/CANVAS_FROM_WORLD
+        PARAMETER from from ;
+        PARAMETER to to ;
+        RESULT result copy
+    CALL c0de_paint/cpaint/SAVE_CANVAS
+        PARAMETER canvas copy ;
+        PARAMETER file "copies/building" ;
+        PARAMETER overwrite TRUE ;
+    CALL c0de_paint/schematics/EXPORT_SCHEMATIC
+        PARAMETER canvas copy ;
+        PARAMETER file "copies/building.litematic" ;
+        PARAMETER overwrite TRUE ;
+    CALL c0de_paint/cpaint/LOAD_CANVAS
+        PARAMETER file "copies/building" ;
+        RESULT result plan
+    CALL c0de_paint/cpaint/RENDER_CANVAS
+        PARAMETER canvas plan ;
+        PARAMETER position there ;
 END FUNCTION
 ```
 

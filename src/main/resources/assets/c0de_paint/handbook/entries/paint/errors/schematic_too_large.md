@@ -7,4 +7,4 @@
 }
 ```
 
-Code 1105, c0de\_paint/schematics. The file is larger than `maxSchematicSize`, or the schematic larger than a canvas.
+Code 1105, c0de\_paint/schematics and c0de\_paint/cpaint. The file is larger than `maxSchematicSize`, or the schematic larger than a canvas.

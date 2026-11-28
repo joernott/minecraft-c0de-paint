@@ -7,4 +7,4 @@
 }
 ```
 
-Code 1104, c0de\_paint/schematics. Die Datei ist keine Schematic von Litematica oder Create, stammt von vor Minecraft 1.13 oder hat keine Region mit dem Namen.
+Code 1104, c0de\_paint/schematics und c0de\_paint/cpaint. Die Datei ist keine Schematic von Litematica, Create oder Axiom oder keine Leinwanddatei, stammt von vor Minecraft 1.13 oder hat keine Region mit dem Namen.

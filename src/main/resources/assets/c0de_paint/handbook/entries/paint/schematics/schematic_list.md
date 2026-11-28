@@ -7,7 +7,7 @@
 }
 ```
 
-The schematics in a folder of `schematics` and its subfolders, sorted, as names that the other functions take.
+The schematics and canvas files in a folder of `schematics` and its subfolders, sorted, as names that the other functions take: `.litematic`, `.nbt` and `.bp` for the functions of c0de\_paint/schematics, `.canvas` for LOAD\_CANVAS.
 
 **Parameters and results**
 

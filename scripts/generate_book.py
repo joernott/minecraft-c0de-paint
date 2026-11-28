@@ -51,6 +51,8 @@ ICONS = {
     "canvas_operations": "c0de:call_block",
     "rendering": "minecraft:bricks",
     "canvas_from_world": "minecraft:spyglass",
+    "canvas_files": "minecraft:paper",
+    "the_file_format": "minecraft:paper",
     "errors": "c0de:type_error_block",
     "examples": "c0de:program_block",
 }
@@ -129,8 +131,11 @@ def inline(text: str) -> str:
     return "".join(result)
 
 
-def program(lines: list[str]) -> str:
-    """A program example; the indentation is kept, two spaces per block, to save width."""
+def program(lines: list[str], language: str = "c0de") -> str:
+    """A program example; the indentation is kept, two spaces per block, to save width. Other code (the YAML of a
+    canvas file) keeps its language and indentation."""
+    if language != "c0de":
+        return "```" + language + "\n" + "\n".join(lines) + "\n```"
     indented = []
     for line in lines:
         stripped = line.lstrip(" ")
@@ -144,6 +149,7 @@ def markdown(lines: list[str]) -> str:
     result = []
     paragraph: list[str] = []
     code: list[str] | None = None
+    language = "c0de"
 
     def flush() -> None:
         if paragraph:
@@ -161,13 +167,14 @@ def markdown(lines: list[str]) -> str:
             continue
         if code is not None:
             if line.startswith("```"):
-                result.append(program(code))
+                result.append(program(code, language))
                 code = None
             else:
                 code.append(line.rstrip())
         elif line.startswith("```"):
             flush()
             code = []
+            language = line[3:].strip() or "c0de"
         elif not line.strip():
             flush()
         else:

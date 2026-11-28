@@ -2,7 +2,7 @@
 {
   "title": "Errors",
   "icon": "c0de:type_error_block",
-  "ordinal": 7
+  "ordinal": 8
 }
 ```
 

@@ -3,7 +3,7 @@
   "title": "A rubble path from a chest",
   "icon": "c0de:program_block",
   "category": "examples",
-  "ordinal": 1
+  "ordinal": 2
 }
 ```
 

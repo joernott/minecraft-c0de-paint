@@ -7,4 +7,4 @@
 }
 ```
 
-Code 1107, c0de\_paint/schematics. Der Client des Spielers liest keine Schematics (`allowSchematics` ist false).
+Code 1107, c0de\_paint/schematics und c0de\_paint/cpaint. Der Client des Spielers liest keine Dateien (`allowSchematics` ist false) oder schreibt keine (`allowSchematicWrites` ist false).

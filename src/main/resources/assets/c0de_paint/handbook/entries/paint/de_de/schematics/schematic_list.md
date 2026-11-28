@@ -7,7 +7,7 @@
 }
 ```
 
-Die Schematics in einem Ordner von `schematics` und seinen Unterordnern, sortiert, als Namen, die die anderen Funktionen nehmen.
+Die Schematics und Leinwanddateien in einem Ordner von `schematics` und seinen Unterordnern, sortiert, als Namen, die die anderen Funktionen nehmen: `.litematic`, `.nbt` und `.bp` für die Funktionen von c0de\_paint/schematics, `.canvas` für LOAD\_CANVAS.
 
 **Parameter und Ergebnisse**
 

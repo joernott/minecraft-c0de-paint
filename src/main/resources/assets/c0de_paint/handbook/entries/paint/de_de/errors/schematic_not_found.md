@@ -7,4 +7,4 @@
 }
 ```
 
-Code 1103, c0de\_paint/schematics. Im Ordner `schematics` gibt es keine Schematic und keinen Ordner mit dem Namen.
+Code 1103, c0de\_paint/schematics und c0de\_paint/cpaint. Im Ordner `schematics` gibt es keine Schematic, keine Leinwanddatei und keinen Ordner mit dem Namen, oder die Datei kann dort nicht geschrieben werden.

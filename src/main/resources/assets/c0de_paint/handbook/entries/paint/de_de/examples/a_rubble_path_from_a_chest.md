@@ -3,7 +3,7 @@
   "title": "Ein Schotterweg aus einer Truhe",
   "icon": "c0de:program_block",
   "category": "examples",
-  "ordinal": 1
+  "ordinal": 2
 }
 ```
 

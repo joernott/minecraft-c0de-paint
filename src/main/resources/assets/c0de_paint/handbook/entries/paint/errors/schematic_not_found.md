@@ -7,4 +7,4 @@
 }
 ```
 
-Code 1103, c0de\_paint/schematics. There is no schematic or folder with the name in the folder `schematics`.
+Code 1103, c0de\_paint/schematics and c0de\_paint/cpaint. There is no schematic, canvas file or folder with the name in the folder `schematics`, or the file can't be written there.

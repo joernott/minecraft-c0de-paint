@@ -248,10 +248,11 @@ Requested by the user on 2026-11-28: a second library, `INCLUDE c0de_paint/schem
 - **Formats:**
   - `.litematic`, versions 1 to 7. Gzipped NBT with the regions of the schematic; each region has a palette and a packed array of block states (`max(2, bits of palette size − 1)` bits per voxel, spanning two longs where needed; index y·sizeX·sizeZ + z·sizeX + x from the minimum corner of the region). Sizes can be negative; the minimum corner is the smaller of `Position` and `Position + Size ∓ 1` on every axis. Files from before Minecraft 1.13 (version < 5 or data version < 1631) are refused.
   - `.nbt`, the structure files of Minecraft, which Create writes: `size`, `palette` (or the first of `palettes`), `blocks` with `pos`, `state` and `nbt`, `entities`, `DataVersion`.
+  - `.bp`, the blueprints of [Axiom](https://axiom.moulberry.com) (task 9.10, requested by the user on 2026-11-28 as ".ab"; the files of Axiom are `.bp`). The format comes from the open sources of the [AxiomPaperPlugin](https://github.com/Moulberry/AxiomPaperPlugin) (`BlueprintIo`, `BlueprintHeader`): the int 0x0AE5BB36, then three parts, each after its length as an int: the header (uncompressed NBT: `Version`, `Name`, `Author`, `Tags`, `BlockCount`, `ContainsAir`, the angles of the thumbnail), the thumbnail (PNG) and the blocks (gzipped NBT: `DataVersion`, 0 or missing for the current version; `BlockRegion`, sections of 16³ at the section coordinates `X`, `Y`, `Z` with `BlockStates` in the form of the sections of chunks, `palette` and `data`, `max(4, bits)` per voxel without spanning longs, none for a palette of one block; `BlockEntities` with the coordinates of the blueprint; `Entities`). The empty voxels are `minecraft:structure_void` up to version 1 and `minecraft:void_air` from version 2; both stay not set. The minimum corner of the blocks becomes 0, 0, 0.
   - Sponge `.schem` (WorldEdit) isn't asked for; the reader could be added later.
 - **Older Minecraft versions:** the palette entries and the block entity data are upgraded with the data fixer of Minecraft (`BLOCK_STATE`, `BLOCK_ENTITY`) from the data version of the file, as Litematica does, so renamed blocks come out with their new names. Files of newer versions are read as they are; blocks the server doesn't know show up in SCHEMATIC_MISSING.
 - **Limits:** the server setting `maxSchematicSize` (bytes of the file, 1 KiB to 64 MiB, default 4 MiB) and the bounds of a canvas (`canvasMin`, `canvasMax`); a larger schematic raises SCHEMATIC_TOO_LARGE before anything is drawn.
-- **The client decides:** the client setting `allowSchematics` (default true) in `c0de_paint-client.properties`. With false, the functions raise SCHEMATICS_DISABLED.
+- **The client decides:** the client setting `allowSchematics` (default true) in `c0de_paint-client.properties`. With false, the functions raise SCHEMATICS_DISABLED. Writing has its own setting, `allowSchematicWrites` (default true; see Exporting).
 - **Uploads of Create on the server** (`schematics/uploaded/<player>/` on the server) are not read in 0.2.0 (decided by the user on 2026-11-28); they could be a second source later.
 
 ### Functions
@@ -267,11 +268,48 @@ All functions take the name of the file and the optional parameter `replace`, a 
 
 SCHEMATIC_MATERIALS and SCHEMATIC_MISSING work without a canvas, so they also check schematics that are larger than the bounds of a canvas. For a canvas that a program has drawn or changed, `c0de_paint/cpaint` gets CANVAS_ITEMS with the same counting as SCHEMATIC_MATERIALS; CANVAS_MATERIALS keeps counting block ids.
 
-**Errors** (from 1103 on): SCHEMATIC_NOT_FOUND (1103), SCHEMATIC_INVALID (1104: not a schematic, a format or version that isn't supported, an unknown region), SCHEMATIC_TOO_LARGE (1105), CLIENT_UNAVAILABLE (1106: the player who runs the process isn't online or has no c0de paint on the client), SCHEMATICS_DISABLED (1107). Raised by the functions; INVALID_ARGUMENT for a name that isn't allowed and for `replace` values that aren't blocks.
+**Errors** (from 1103 on): SCHEMATIC_NOT_FOUND (1103), SCHEMATIC_INVALID (1104: not a schematic, a format or version that isn't supported, an unknown region), SCHEMATIC_TOO_LARGE (1105), CLIENT_UNAVAILABLE (1106: the player who runs the process isn't online or has no c0de paint on the client), SCHEMATICS_DISABLED (1107), SCHEMATIC_EXISTS (1108: a file to write exists). Raised by the functions; INVALID_ARGUMENT for a name that isn't allowed and for `replace` values that aren't blocks. Since LOAD_CANVAS and SAVE_CANVAS raise them too, they are constants of c0de_paint/cpaint as well.
+
+### Exporting schematics
+
+Requested by the user on 2026-11-28 (task 9.11): EXPORT_SCHEMATIC writes a canvas as a schematic.
+
+| Function | Parameters | Result |
+|---|---|---|
+| EXPORT_SCHEMATIC | `canvas` CANVAS, `file` STRING, `overwrite` BOOLEAN (optional, default FALSE) | none |
+
+- **Format by extension:** `.litematic` (version 7, one region named after the file, air as the first entry of the palette and the state of voxels that aren't set), `.nbt` (only the set voxels, sorted by y, z and x) or `.bp` (version 2, `minecraft:void_air` for empty voxels, a gray PNG of 16×16 as thumbnail). The minimum corner of the canvas becomes 0, 0, 0. Air is written as air; voxels that aren't set stay empty, so placing the schematic keeps the world there. Entities aren't written.
+- **Block data:** the data of a block is SNBT text in the canvas; `core` reads it into NBT (an SNBT reader for what Minecraft and `Nbt.snbt` write: typed numbers, quoted strings, arrays, lists with several types wrapped as Minecraft does). The server adds the type of the block entity (`id`, e.g. "minecraft:sign" for an oak_wall_sign), which the files need; Axiom drops block entities without it. The runner knows no types and writes the data without `id`.
+- **Data version:** that of the server, so newer versions upgrade the file; the runner writes 3955 (1.21.1), the oldest version of the mod.
+- **Writing on the client:** the same way as reading, the other direction: the request with the name, the size and `overwrite`, then the file in parts (`SchematicWritePayload`, 30,000 bytes each); the client checks the name again, writes into a temporary file next to the target and moves it there, and answers when it is done. Only `.litematic`, `.nbt`, `.bp` and `.canvas` files inside `schematics` are written; a file that exists only with `overwrite` TRUE (SCHEMATIC_EXISTS). The client setting `allowSchematicWrites` (default true) decides whether the client writes at all; the client refuses files larger than 64 MiB, the largest `maxSchematicSize`.
+- **Limits:** a file larger than `maxSchematicSize` raises SCHEMATIC_TOO_LARGE, so that every exported file can be read again; the packed blocks of a `.litematic` are refused before they take memory when they would be larger than 64 times `maxSchematicSize`, the limit of reading. An empty canvas raises CANVAS_EMPTY.
+
+### Canvas files
+
+Requested by the user on 2026-11-28 (task 9.12, as "LOD_CANVAS" and SAVE_CANVAS): c0de_paint/cpaint stores canvases as YAML files with the extension `.canvas` in the folder `schematics`, the same way to and from the client as the schematics.
+
+| Function | Parameters | Result |
+|---|---|---|
+| SAVE_CANVAS | `canvas` CANVAS, `file` STRING, `overwrite` BOOLEAN (optional, default FALSE) | none |
+| LOAD_CANVAS | `file` STRING | `result` CANVAS |
+
+A name without `.canvas` gets it. The file keeps the coordinates of the canvas, so a canvas comes back as it was saved. The format is meant to be read and changed by people:
+
+```yaml
+format: c0de_paint canvas
+version: 1
+palette:
+  - "minecraft:stone_bricks"
+  - "minecraft:oak_stairs[facing=east,half=bottom]"
+rows:
+  - "0 0 0: 0*5 1"
+```
+
+The palette has the text of the blocks (`Block.text()`, with states and data), numbered in the order of their first voxel; each row starts at the voxel `x y z` and goes on along x with an entry per voxel, the number of a block or `_` for a voxel that isn't set, `*n` for n times. The writer leaves out empty rows and the voxels that aren't set at the ends of a row. The file is read with SnakeYAML Engine, which c0de embeds in the mod and in its runner (limited to the size of the file, no duplicate keys, few aliases); errors are SCHEMATIC_INVALID with the row or entry, voxels outside the limits CANVAS_LIMIT.
 
 ### Runner library
 
-The runner library reads the files from a folder on disk (system property `c0depaint.schematics`, default `schematics`) instead of from a client, and has no registry: SCHEMATIC_MISSING returns the blocks whose namespace isn't `minecraft`, and the data fixer isn't used.
+The runner library reads the files from a folder on disk (system property `c0depaint.schematics`, default `schematics`) instead of from a client, and has no registry: SCHEMATIC_MISSING returns the blocks whose namespace isn't `minecraft`, and the data fixer isn't used. EXPORT_SCHEMATIC and SAVE_CANVAS write into the same folder.
 
 ## Configuration
 
@@ -284,7 +322,7 @@ The file `config/c0de_paint.properties` on the server contains:
 | renderBlocksPerTick | 64 | 1 to 1024 | Blocks that RENDER_CANVAS places per tick. |
 | renderMiningSpeed | 1 | 0 to 100 | How much faster than a player RENDER_CANVAS mines blocks with tools; 0 means instantly, as in creative mode. |
 | canvasVoxelsPerTick | 65536 | 1024 to 1048576 | Voxels that a drawing function, CANVAS_SCALE, CANVAS_ROTATE or CANVAS_MIRROR processes per tick. Larger operations are spread over several ticks, while the process waits. The shape is computed in the first tick. The other canvas operations work in one tick. |
-| maxSchematicSize | 4194304 | 1024 to 67108864 | The largest schematic file (bytes) that the functions of `c0de_paint/schematics` read (0.2.0). |
+| maxSchematicSize | 4194304 | 1024 to 67108864 | The largest schematic file (bytes) that the functions of `c0de_paint/schematics` read and write, and the largest canvas file (0.2.0). |
 
 ## Changes to c0de
 

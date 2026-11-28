@@ -5,6 +5,10 @@
 Schematics, block data and fixes from the recipes of c0de.at. It requires c0de 0.7.0 or later.
 
 - **Schematics**: the new library `c0de_paint/schematics` reads the schematics of Litematica (`.litematic`) and Create (`.nbt`) from the folder `schematics` of the player who runs the process: SCHEMATIC_LOAD into a canvas, SCHEMATIC_MATERIALS (the items to build it), SCHEMATIC_MISSING (the blocks the server doesn't have) and SCHEMATIC_LIST. Blocks can be replaced while reading; schematics of older Minecraft versions are upgraded. The client setting `allowSchematics` and the server setting `maxSchematicSize`.
+- **Axiom**: the functions of `c0de_paint/schematics` also read the blueprints of Axiom (`.bp`).
+- **EXPORT_SCHEMATIC** writes a canvas as a schematic for Litematica, Create or Axiom (`.litematic`, `.nbt` or `.bp`) into the folder `schematics` of the player who runs the process. The client setting `allowSchematicWrites`; files are only replaced with `overwrite` (SCHEMATIC_EXISTS).
+- **Canvas files**: SAVE_CANVAS and LOAD_CANVAS of `c0de_paint/cpaint` keep canvases as YAML files with the extension `.canvas` in the same folder, which you can read and change in an editor.
+- **Far away**: RENDER_CANVAS and CANVAS_FROM_WORLD load the chunks of their area, also far away from all players.
 - **Block data**: BLOCK has the element `data`, the data of the block entity (sign text, chest contents, machine settings). Canvases, styles and transformations keep it, CANVAS_FROM_WORLD reads it, RENDER_CANVAS places it. Inventories are filled from the input; the new parameters `contents` and `blocks` of RENDER_CANVAS decide what happens when items are missing, and the result `missing` lists them.
 - **Items**: RENDER_CANVAS takes what a player needs: two slabs for a double slab, the candles of a candle block, buckets for water (which come back empty). The new CANVAS_ITEMS lists them.
 - **CANVAS_REPLACE** keeps the states of the blocks it replaces that the new block has, so stairs keep their direction.

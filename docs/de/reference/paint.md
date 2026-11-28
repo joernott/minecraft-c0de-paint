@@ -126,9 +126,9 @@ Der Server hat die Datei `config/c0de_paint.properties`.
 - `renderBlocksPerTick` (1 bis 1024, Standard 64) ist die Zahl der Blöcke, die RENDER_CANVAS pro Tick setzt.
 - `renderMiningSpeed` (0 bis 100, Standard 1) gibt an, wie viel schneller als ein Spieler RENDER_CANVAS Blöcke mit Werkzeugen abbaut; 0 baut sofort ab.
 - `canvasVoxelsPerTick` (1024 bis 1048576, Standard 65536) ist die Zahl der Voxel, die eine Zeichenfunktion oder eine Transformation pro Tick bearbeitet. Größere Arbeit verteilt sich auf mehrere Ticks, während der Prozess wartet.
-- `maxSchematicSize` (1024 bis 67108864, Standard 4194304) ist die größte Schematic-Datei in Bytes, die c0de_paint/schematics liest.
+- `maxSchematicSize` (1024 bis 67108864, Standard 4194304) ist die größte Schematic-Datei in Bytes, die c0de_paint/schematics liest und schreibt, und die größte Leinwanddatei von LOAD_CANVAS und SAVE_CANVAS.
 
-Jeder Client hat die Datei `config/c0de_paint-client.properties` mit `allowSchematics` (Standard true): ob der Client die Schematics seines Spielers für c0de_paint/schematics liest.
+Jeder Client hat die Datei `config/c0de_paint-client.properties` mit `allowSchematics` (Standard true): ob der Client die Schematics und Leinwanddateien seines Spielers für c0de_paint/schematics und LOAD_CANVAS liest, und `allowSchematicWrites` (Standard true): ob er die Dateien von EXPORT_SCHEMATIC und SAVE_CANVAS schreibt.
 
 allowBlockChanges, das RENDER_CANVAS ohne input braucht, ist eine Einstellung von c0de in `config/c0de.properties` auf dem Server.
 
@@ -886,15 +886,73 @@ CALL c0de_paint/cpaint/CANVAS_FROM_WORLD
     RESULT result copy
 ```
 
+## Leinwanddateien
+
+SAVE_CANVAS schreibt eine Leinwand in eine Datei, und LOAD_CANVAS liest sie wieder, so kann ein Programm einen Plan aufheben und später oder an einem anderen Ort bauen. Die Dateien haben die Endung `.canvas` und liegen wie die Schematics im Ordner `schematics`; sie gehen auf demselben Weg zum Client des Spielers, der den Prozess ausführt, und kommen von dort (siehe Schematics: wo die Dateien liegen, und Namen). Ein Name ohne `.canvas` bekommt die Endung: "plans/house" ist "plans/house.canvas". Eine Leinwand kommt so zurück, wie sie gespeichert wurde: die Koordinaten ihrer Voxel, ihre Blöcke, Zustände und Daten.
+
+Die Fehler der Dateien sind Konstanten beider Bibliotheken, c0de_paint/cpaint/SCHEMATIC_NOT_FOUND ist also dasselbe wie c0de_paint/schematics/SCHEMATIC_NOT_FOUND.
+
+### Das Dateiformat
+
+Die Dateien sind YAML, Text, den man in einem Editor lesen und ändern kann:
+
+```yaml
+format: c0de_paint canvas
+version: 1
+palette:
+  - "minecraft:stone_bricks"
+  - "minecraft:oak_stairs[facing=east,half=bottom]"
+rows:
+  - "0 0 0: 0*5 1"
+  - "0 1 0: 0 _*3 0"
+```
+
+`palette` listet die Blöcke, nummeriert ab 0, als Text wie bei /setblock, mit Zuständen und Daten; eine ID ohne Namensraum gehört zu `minecraft`. Jeder Eintrag von `rows` ist eine Reihe von Voxeln entlang der x-Achse: Sie beginnt beim Voxel `x y z:`, dann folgt ein Eintrag je Voxel, die Nummer eines Blocks der Palette oder `_` für ein ungesetztes Voxel, und `*n` wiederholt einen Eintrag n-mal. Zeilen, die mit `#` beginnen, sind Kommentare.
+
+### SAVE_CANVAS
+
+Schreibt die Leinwand in eine Datei. Eine vorhandene Datei wird nur mit `overwrite` TRUE ersetzt, sonst SCHEMATIC_EXISTS. Der Client des Spielers muss das Schreiben erlauben (`allowSchematicWrites`, sonst SCHEMATICS_DISABLED). Eine Datei, die größer als `maxSchematicSize` wäre, löst SCHEMATIC_TOO_LARGE aus.
+
+**Parameter und Ergebnisse**
+
+- `canvas` TYPE c0de_paint/cpaint/CANVAS: die Leinwand
+- `file` STRING: der Name der Datei
+- `overwrite` BOOLEAN: eine vorhandene Datei ersetzen (optional, Vorgabe FALSE)
+
+**Beispiel**
+
+```c0de
+CALL c0de_paint/cpaint/SAVE_CANVAS
+    PARAMETER canvas house ;
+    PARAMETER file "plans/house" ;
+```
+
+### LOAD_CANVAS
+
+Liest eine Leinwand aus einer Datei. Eine Datei, die keine Leinwanddatei ist, löst SCHEMATIC_INVALID aus, mit der falschen Reihe oder dem falschen Eintrag in der Meldung; ein Voxel außerhalb der Grenzen einer Leinwand löst CANVAS_LIMIT aus.
+
+**Parameter und Ergebnisse**
+
+- `file` STRING: der Name der Datei
+- Ergebnis `result` TYPE c0de_paint/cpaint/CANVAS: die Leinwand
+
+**Beispiel**
+
+```c0de
+CALL c0de_paint/cpaint/LOAD_CANVAS
+    PARAMETER file "plans/house" ;
+    RESULT result house
+```
+
 ## Schematics
 
-Die Bibliothek c0de_paint/schematics liest die Schematics, die Spieler mit Litematica (`.litematic`) und Create (`.nbt`, die Strukturdateien von Minecraft) speichern, in Leinwände. Ein Programm bindet sie mit INCLUDE c0de_paint/schematics ein, und c0de_paint/cpaint für die Leinwände.
+Die Bibliothek c0de_paint/schematics liest die Schematics, die Spieler mit Litematica (`.litematic`), Create (`.nbt`, die Strukturdateien von Minecraft) und Axiom (`.bp`, seine Blueprints) speichern, in Leinwände und schreibt Leinwände als Schematics (EXPORT_SCHEMATIC). Ein Programm bindet sie mit INCLUDE c0de_paint/schematics ein, und c0de_paint/cpaint für die Leinwände.
 
-**Wo die Dateien liegen.** Beide Mods speichern Schematics im Ordner `schematics` des Spielordners des Spielers. Auf einem Server liegt dieser Ordner auf dem Computer des Spielers, deshalb liest der **Client des Spielers, der den Prozess ausführt,** die Datei und schickt sie zum Server; der Prozess wartet solange auf seiner CALL-Zeile. Der Spieler muss online sein und c0de paint installiert haben (CLIENT_UNAVAILABLE). Jeder Spieler entscheidet auf seinem Computer, ob sein Client Schematics liest: `allowSchematics` in `config/c0de_paint-client.properties` (Vorgabe true; mit false SCHEMATICS_DISABLED). Im Einzelspieler sind Server und Client derselbe Computer.
+**Wo die Dateien liegen.** Die Mods speichern Schematics im Ordner `schematics` des Spielordners des Spielers (Axiom hat für seine Blueprints einen eigenen Ordner; kopiere sie nach `schematics`). Auf einem Server liegt dieser Ordner auf dem Computer des Spielers, deshalb liest der **Client des Spielers, der den Prozess ausführt,** die Datei und schickt sie zum Server; der Prozess wartet solange auf seiner CALL-Zeile. EXPORT_SCHEMATIC geht den umgekehrten Weg: Der Server schickt die Datei, und der Client speichert sie. Der Spieler muss online sein und c0de paint installiert haben (CLIENT_UNAVAILABLE). Jeder Spieler entscheidet auf seinem Computer, ob sein Client Dateien liest und schreibt: `allowSchematics` und `allowSchematicWrites` in `config/c0de_paint-client.properties` (beide Vorgabe true; mit false SCHEMATICS_DISABLED). Im Einzelspieler sind Server und Client derselbe Computer.
 
 **Namen.** Eine Datei wird relativ zum Ordner `schematics` benannt, mit `/` zwischen Ordnern, etwa "castles/keep.litematic". Namen, die den Ordner verlassen (`..`, absolute Pfade, Laufwerksbuchstaben) oder versteckte Zeichen enthalten, lösen INVALID_ARGUMENT aus.
 
-**Was aus einer Schematic wird.** Die Blöcke mit ihren Zuständen und den Daten ihrer Blockobjekte (der Text von Schildern, die Gegenstände von Truhen, die Einstellungen von Maschinen), die kleinste Ecke auf Voxel 0,0,0; die Regionen einer `.litematic` behalten ihre Lage zueinander. Luft bleibt ungesetzt. Objekte (Rahmen, Rüstungsständer) werden weggelassen und gezählt. Schematics älterer Minecraft-Versionen werden aktualisiert, wie Minecraft seine Welten aktualisiert, umbenannte Blöcke kommen also mit ihren neuen Namen heraus; Dateien von vor Minecraft 1.13 werden nicht gelesen. Eine Schematic, die größer als eine Leinwand ist (canvasMin, canvasMax; mit den Standardwerten 256 Blöcke auf jeder Achse, von 0 bis 255), löst SCHEMATIC_TOO_LARGE aus, ebenso eine Datei, die größer als `maxSchematicSize` ist.
+**Was aus einer Schematic wird.** Die Blöcke mit ihren Zuständen und den Daten ihrer Blockobjekte (der Text von Schildern, die Gegenstände von Truhen, die Einstellungen von Maschinen), die kleinste Ecke auf Voxel 0,0,0; die Regionen einer `.litematic` behalten ihre Lage zueinander. Luft bleibt ungesetzt. Ein Blueprint von Axiom ist in Abschnitten von 16×16×16 gespeichert; seine Blöcke behalten ihre Lage zueinander, und die kleinste Ecke seiner Blöcke wird 0,0,0. Objekte (Rahmen, Rüstungsständer) werden weggelassen und gezählt. Schematics älterer Minecraft-Versionen werden aktualisiert, wie Minecraft seine Welten aktualisiert, umbenannte Blöcke kommen also mit ihren neuen Namen heraus; Dateien von vor Minecraft 1.13 werden nicht gelesen. Eine Schematic, die größer als eine Leinwand ist (canvasMin, canvasMax; mit den Standardwerten 256 Blöcke auf jeder Achse, von 0 bis 255), löst SCHEMATIC_TOO_LARGE aus, ebenso eine Datei, die größer als `maxSchematicSize` ist.
 
 **Blöcke ersetzen.** Jede Funktion nimmt den optionalen Parameter `replace`, einen HASH STRING von Block zu Block, der beim Lesen der Datei angewendet wird. Ein Schlüssel ist eine ID wie "create:andesite_casing" oder eine ID mit Zuständen wie "oak_stairs[half=top]"; der Schlüssel mit den meisten passenden Zuständen gewinnt. Der neue Block behält die Zustände des alten, die er auch hat, so behalten Treppen ihre Richtung, und die Daten, wenn der neue Block keine eigenen hat. Der Wert "" lässt die Voxel ungesetzt.
 
@@ -961,7 +1019,7 @@ CALL c0de_paint/schematics/SCHEMATIC_MISSING
 
 ### SCHEMATIC_LIST
 
-Die Schematics in einem Ordner von `schematics` und seinen Unterordnern, sortiert, als Namen, die die anderen Funktionen nehmen.
+Die Schematics und Leinwanddateien in einem Ordner von `schematics` und seinen Unterordnern, sortiert, als Namen, die die anderen Funktionen nehmen: `.litematic`, `.nbt` und `.bp` für die Funktionen von c0de_paint/schematics, `.canvas` für LOAD_CANVAS.
 
 **Parameter und Ergebnisse**
 
@@ -974,6 +1032,27 @@ Die Schematics in einem Ordner von `schematics` und seinen Unterordnern, sortier
 CALL c0de_paint/schematics/SCHEMATIC_LIST
     PARAMETER folder "castles" ;
     RESULT result names
+```
+
+### EXPORT_SCHEMATIC
+
+Schreibt eine Leinwand als Schematic in den Ordner `schematics`, damit Litematica, Create oder Axiom sie setzen können. Die Endung des Namens bestimmt das Format: `.litematic`, `.nbt` oder `.bp`. Die kleinste Ecke der Leinwand wird die Ecke der Schematic. Ungesetzte Voxel bleiben leer, beim Setzen der Schematic bleiben dort also die Blöcke der Welt; Luft wird als Luft geschrieben und entfernt Blöcke. Die Blöcke behalten ihre Zustände und Daten, und die Datei hat die Datenversion des Servers, so dass neuere Minecraft-Versionen sie aktualisieren. Blueprints von Axiom bekommen ein graues Bild; Axiom zeichnet ein neues, wenn man den Blueprint wieder speichert. Die Konstruktionsblöcke von Minecraft laden nur Strukturen bis 48 Blöcke auf jeder Achse; Create und die anderen Mods bauen größere.
+
+Eine vorhandene Datei wird nur mit `overwrite` TRUE ersetzt (SCHEMATIC_EXISTS). Eine leere Leinwand löst CANVAS_EMPTY aus, eine Datei, die größer als `maxSchematicSize` wäre, SCHEMATIC_TOO_LARGE. Der Client des Spielers muss das Schreiben erlauben (`allowSchematicWrites`).
+
+**Parameter und Ergebnisse**
+
+- `canvas` TYPE c0de_paint/cpaint/CANVAS: die Leinwand
+- `file` STRING: der Name der Schematic
+- `overwrite` BOOLEAN: eine vorhandene Datei ersetzen (optional, Vorgabe FALSE)
+
+**Beispiel**
+
+```c0de
+CALL c0de_paint/schematics/EXPORT_SCHEMATIC
+    PARAMETER canvas copy ;
+    PARAMETER file "copies/town_hall.litematic" ;
+    PARAMETER overwrite TRUE ;
 ```
 
 ## Fehler
@@ -994,23 +1073,27 @@ Code 1102. Die Punkte einer flachen Form liegen auf einer Geraden und legen dahe
 
 ### SCHEMATIC_NOT_FOUND
 
-Code 1103, c0de_paint/schematics. Im Ordner `schematics` gibt es keine Schematic und keinen Ordner mit dem Namen.
+Code 1103, c0de_paint/schematics und c0de_paint/cpaint. Im Ordner `schematics` gibt es keine Schematic, keine Leinwanddatei und keinen Ordner mit dem Namen, oder die Datei kann dort nicht geschrieben werden.
 
 ### SCHEMATIC_INVALID
 
-Code 1104, c0de_paint/schematics. Die Datei ist keine Schematic von Litematica oder Create, stammt von vor Minecraft 1.13 oder hat keine Region mit dem Namen.
+Code 1104, c0de_paint/schematics und c0de_paint/cpaint. Die Datei ist keine Schematic von Litematica, Create oder Axiom oder keine Leinwanddatei, stammt von vor Minecraft 1.13 oder hat keine Region mit dem Namen.
 
 ### SCHEMATIC_TOO_LARGE
 
-Code 1105, c0de_paint/schematics. Die Datei ist größer als `maxSchematicSize` oder die Schematic größer als eine Leinwand.
+Code 1105, c0de_paint/schematics und c0de_paint/cpaint. Die Datei ist größer als `maxSchematicSize` oder die Schematic größer als eine Leinwand.
 
 ### CLIENT_UNAVAILABLE
 
-Code 1106, c0de_paint/schematics. Der Spieler, der den Prozess ausführt, ist nicht online, hat c0de paint nicht auf dem Client oder antwortet nicht innerhalb von 60 Sekunden. Prozesse ohne einen solchen Spieler (ein Zeitgeberblock ohne Besitzer) können keine Schematics lesen.
+Code 1106, c0de_paint/schematics und c0de_paint/cpaint. Der Spieler, der den Prozess ausführt, ist nicht online, hat c0de paint nicht auf dem Client oder antwortet nicht innerhalb von 60 Sekunden. Prozesse ohne einen solchen Spieler (ein Zeitgeberblock ohne Besitzer) können keine Dateien lesen oder schreiben.
 
 ### SCHEMATICS_DISABLED
 
-Code 1107, c0de_paint/schematics. Der Client des Spielers liest keine Schematics (`allowSchematics` ist false).
+Code 1107, c0de_paint/schematics und c0de_paint/cpaint. Der Client des Spielers liest keine Dateien (`allowSchematics` ist false) oder schreibt keine (`allowSchematicWrites` ist false).
+
+### SCHEMATIC_EXISTS
+
+Code 1108, c0de_paint/schematics und c0de_paint/cpaint. EXPORT_SCHEMATIC oder SAVE_CANVAS würde eine vorhandene Datei ersetzen, ohne `overwrite` TRUE.
 
 ### Fehler von c0de
 
@@ -1067,6 +1150,45 @@ BEGIN
     CALL c0de_paint/cpaint/RENDER_CANVAS
         PARAMETER canvas c ;
         PARAMETER position at ;
+END FUNCTION
+```
+
+### Eine Kopie eines Gebäudes aufheben
+
+Kopiert ein Gebäude in eine Leinwand, hebt es als Leinwanddatei und als Schematic für Litematica auf und baut die Kopie aus der Datei an einem anderen Ort.
+
+```c0de
+PROGRAM keep_copy
+NOOP
+INCLUDE c0de/minecraft
+INCLUDE c0de_paint/cpaint
+INCLUDE c0de_paint/schematics
+NOOP
+FUNCTION main
+    PARAMETER from STRUCT c0de/minecraft/POSITION
+    PARAMETER to STRUCT c0de/minecraft/POSITION
+    PARAMETER there STRUCT c0de/minecraft/POSITION
+BEGIN
+    VARIABLE copy TYPE c0de_paint/cpaint/CANVAS
+    VARIABLE plan TYPE c0de_paint/cpaint/CANVAS
+    CALL c0de_paint/cpaint/CANVAS_FROM_WORLD
+        PARAMETER from from ;
+        PARAMETER to to ;
+        RESULT result copy
+    CALL c0de_paint/cpaint/SAVE_CANVAS
+        PARAMETER canvas copy ;
+        PARAMETER file "copies/building" ;
+        PARAMETER overwrite TRUE ;
+    CALL c0de_paint/schematics/EXPORT_SCHEMATIC
+        PARAMETER canvas copy ;
+        PARAMETER file "copies/building.litematic" ;
+        PARAMETER overwrite TRUE ;
+    CALL c0de_paint/cpaint/LOAD_CANVAS
+        PARAMETER file "copies/building" ;
+        RESULT result plan
+    CALL c0de_paint/cpaint/RENDER_CANVAS
+        PARAMETER canvas plan ;
+        PARAMETER position there ;
 END FUNCTION
 ```
 

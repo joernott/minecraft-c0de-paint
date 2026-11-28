@@ -3,7 +3,7 @@
   "title": "Errors of c0de",
   "icon": "c0de:type_error_block",
   "category": "errors",
-  "ordinal": 8
+  "ordinal": 9
 }
 ```
 
