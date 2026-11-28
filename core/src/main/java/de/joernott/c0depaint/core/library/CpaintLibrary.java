@@ -8,8 +8,12 @@ import de.joernott.c0de.core.value.LibraryType;
 import de.joernott.c0de.core.value.StructDefinition;
 import de.joernott.c0de.core.value.Value;
 import de.joernott.c0depaint.core.PaintError;
+import de.joernott.c0depaint.core.PaintException;
+import de.joernott.c0depaint.core.canvas.Canvas;
+import de.joernott.c0depaint.core.canvas.CanvasFile;
 import de.joernott.c0depaint.core.canvas.Limits;
 import de.joernott.c0depaint.core.config.PaintConfig;
+import de.joernott.c0depaint.core.schematic.SchematicNames;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -22,21 +26,24 @@ public final class CpaintLibrary implements Library {
 
     private final Supplier<PaintConfig> config;
     private final PaintWorld world;
+    private final SchematicsLibrary.Files files;
 
     /**
-     * A library with the settings of the server and the world.
+     * A library with the settings of the server, the world and the folder schematics.
      *
      * @param config the current settings
      * @param world the access to the world
+     * @param files the folder of LOAD_CANVAS and SAVE_CANVAS (task 9.12)
      */
-    public CpaintLibrary(Supplier<PaintConfig> config, PaintWorld world) {
+    public CpaintLibrary(Supplier<PaintConfig> config, PaintWorld world, SchematicsLibrary.Files files) {
         this.config = config;
         this.world = world;
+        this.files = files;
     }
 
-    /** A library without a world, e.g. for the unit tests. */
+    /** A library without a world and files, e.g. for the unit tests. */
     public CpaintLibrary(Supplier<PaintConfig> config) {
-        this(config, PaintWorld.NONE);
+        this(config, PaintWorld.NONE, SchematicsLibrary.Files.NONE);
     }
 
     /** The current settings. */
@@ -59,12 +66,15 @@ public final class CpaintLibrary implements Library {
         return Map.of("CANVAS", PaintTypes.CANVAS, "STYLE", PaintTypes.STYLE);
     }
 
-    /** The errors of the library as INTEGER constants with their codes, e.g. {@code c0de_paint/cpaint/CANVAS_LIMIT}. */
+    /**
+     * The errors of the library as INTEGER constants with their codes, e.g. {@code c0de_paint/cpaint/CANVAS_LIMIT};
+     * also those of the files, which LOAD_CANVAS and SAVE_CANVAS raise like c0de_paint/schematics (task 9.12).
+     */
     @Override
     public Map<String, Value> constants() {
         Map<String, Value> constants = new LinkedHashMap<>();
         for (PaintError error : PaintError.values()) {
-            if (error.own() && error.library().equals("cpaint")) {
+            if (error.own()) {
                 constants.put(error.name(), new IntegerValue(error.code()));
             }
         }
@@ -122,6 +132,45 @@ public final class CpaintLibrary implements Library {
                         // What happens when blocks or the contents of inventories are missing (task 9.2)
                         Args.text("contents", "REQUIRED"),
                         Args.text("blocks", "REQUIRED")));
+        Args.add(
+                functions,
+                Args.function(
+                        "SAVE_CANVAS",
+                        java.util.List.of(),
+                        call -> {
+                            String name = SchematicNames.canvas(Args.string(call, "file"));
+                            Canvas canvas = Args.canvas(call, "canvas");
+                            return SchematicsLibrary.writeFile(call, files, name, Args.flag(call, "overwrite"), () -> {
+                                byte[] bytes = CanvasFile.write(canvas);
+                                long max = config.get().get(PaintConfig.MAX_SCHEMATIC_SIZE);
+                                if (bytes.length > max) {
+                                    throw new PaintException(
+                                            PaintError.SCHEMATIC_TOO_LARGE,
+                                            name + " would have " + bytes.length + " bytes, more than " + max
+                                                    + " (maxSchematicSize)");
+                                }
+                                return bytes;
+                            });
+                        },
+                        Args.canvas("canvas"),
+                        Args.text("file"),
+                        Args.flag("overwrite", false)));
+        Args.add(
+                functions,
+                Args.function(
+                        "LOAD_CANVAS",
+                        java.util.List.of("result"),
+                        call -> {
+                            String name = SchematicNames.canvas(Args.string(call, "file"));
+                            long max = config.get().get(PaintConfig.MAX_SCHEMATIC_SIZE);
+                            return files.read(
+                                    call,
+                                    name,
+                                    max,
+                                    bytes -> de.joernott.c0de.core.library.NativeResult.of(
+                                            new CanvasValue(CanvasFile.read(name, bytes, limits()))));
+                        },
+                        Args.text("file")));
         Args.add(
                 functions,
                 Args.function(

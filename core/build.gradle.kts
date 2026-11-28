@@ -31,6 +31,8 @@ val c0deVersion = property("deps.c0de")
 dependencies {
     // The interpreter of c0de (the API of libraries, values, the cursor); in the mod, c0de itself provides it
     compileOnly(c0deRunner(c0deVersion))
+    // The canvas files are YAML; c0de embeds snakeyaml in the mod and in its runner (task 9.12)
+    compileOnly("org.snakeyaml:snakeyaml-engine:3.2")
     testImplementation(c0deRunner(c0deVersion))
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")

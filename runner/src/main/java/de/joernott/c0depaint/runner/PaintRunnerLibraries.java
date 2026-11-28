@@ -26,12 +26,11 @@ public final class PaintRunnerLibraries implements LibraryProvider {
     @Override
     public void register(LibraryRegistry registry) {
         PaintConfig settings = PaintConfig.defaults(PaintConfig.SERVER);
+        RunnerSchematics files =
+                new RunnerSchematics(Path.of(System.getProperty(SCHEMATICS_FOLDER, DEFAULT_SCHEMATICS)));
         registry.add(new CpaintLibrary(
-                () -> settings, new RunnerWorld(Path.of(System.getProperty(RENDER_FILE, DEFAULT_FILE)))));
+                () -> settings, new RunnerWorld(Path.of(System.getProperty(RENDER_FILE, DEFAULT_FILE))), files));
         // Without Minecraft: no data fixer, and only the blocks of minecraft count as available (task 9.7)
-        registry.add(new SchematicsLibrary(
-                () -> settings,
-                new RunnerSchematics(Path.of(System.getProperty(SCHEMATICS_FOLDER, DEFAULT_SCHEMATICS))),
-                SchematicsLibrary.Server.NONE));
+        registry.add(new SchematicsLibrary(() -> settings, files, SchematicsLibrary.Server.NONE));
     }
 }

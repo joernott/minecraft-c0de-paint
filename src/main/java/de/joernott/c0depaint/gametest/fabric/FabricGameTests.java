@@ -45,6 +45,11 @@ public class FabricGameTests {
         SchematicTests.schematicsNeedThePlayerOnline(helper);
     }
 
+    @GameTest(template = SmokeTests.EMPTY_STRUCTURE, timeoutTicks = 200)
+    public void canvasesAreExportedAndSaved(GameTestHelper helper) {
+        SchematicTests.canvasesAreExportedAndSaved(helper);
+    }
+
     @GameTest(template = SmokeTests.EMPTY_STRUCTURE, timeoutTicks = 100)
     public void inventoryBlocksFollowTheSlots(GameTestHelper helper) {
         InventoryTests.inventoryBlocksFollowTheSlots(helper);

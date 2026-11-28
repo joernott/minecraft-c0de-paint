@@ -9,10 +9,12 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * The schematics of the program runner (task 9.7): read at once from a folder on disk instead of from a client, with
- * the same rules for names as the client of the game.
+ * the same rules for names as the client of the game; EXPORT_SCHEMATIC and SAVE_CANVAS write into it (tasks 9.11 and
+ * 9.12).
  */
 final class RunnerSchematics implements SchematicsLibrary.Files {
     private final Path folder;
@@ -30,5 +32,12 @@ final class RunnerSchematics implements SchematicsLibrary.Files {
     public NativeResult list(NativeCall call, String name, Function<List<String>, NativeResult> then) {
         String text = new String(SchematicFolder.list(folder, name), StandardCharsets.UTF_8);
         return then.apply(text.isEmpty() ? List.of() : Arrays.asList(text.split("\n")));
+    }
+
+    @Override
+    public NativeResult write(
+            NativeCall call, String name, byte[] bytes, boolean overwrite, Supplier<NativeResult> then) {
+        SchematicFolder.write(folder, name, bytes, overwrite);
+        return then.get();
     }
 }

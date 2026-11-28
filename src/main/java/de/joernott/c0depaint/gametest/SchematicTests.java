@@ -155,6 +155,97 @@ public final class SchematicTests {
         });
     }
 
+    private static final String EXPORT = """
+            PROGRAM export
+            NOOP
+            INCLUDE c0de_paint/cpaint
+            INCLUDE c0de_paint/schematics
+            NOOP
+            FUNCTION main
+                RESULT counts HASH INTEGER
+            BEGIN
+                VARIABLE c TYPE c0de_paint/cpaint/CANVAS
+                VARIABLE back TYPE c0de_paint/cpaint/CANVAS
+                VARIABLE n INTEGER
+                VARIABLE files HASH STRING
+                VARIABLE swap HASH STRING
+                ASSIGN swap["create:shaft"] "" ;
+                ASSIGN files["copies/garden.litematic"] "" ;
+                ASSIGN files["copies/garden.nbt"] "" ;
+                ASSIGN files["copies/garden.bp"] "" ;
+                CALL c0de_paint/schematics/SCHEMATIC_LOAD
+                    PARAMETER file "old/garden.nbt" ;
+                    PARAMETER replace swap ;
+                    RESULT result c
+                EACH file files
+                BEGIN
+                    CALL c0de_paint/schematics/EXPORT_SCHEMATIC
+                        PARAMETER canvas c ;
+                        PARAMETER file file ;
+                    CALL c0de_paint/schematics/SCHEMATIC_LOAD
+                        PARAMETER file file ;
+                        RESULT result back
+                    CALL c0de_paint/cpaint/CANVAS_COUNT
+                        PARAMETER canvas back ;
+                        RESULT result n
+                    ASSIGN counts[file] n ;
+                END EACH
+                CALL c0de_paint/cpaint/SAVE_CANVAS
+                    PARAMETER canvas c ;
+                    PARAMETER file "copies/garden" ;
+                CALL c0de_paint/cpaint/LOAD_CANVAS
+                    PARAMETER file "copies/garden" ;
+                    RESULT result back
+                CALL c0de_paint/cpaint/CANVAS_COUNT
+                    PARAMETER canvas back ;
+                    RESULT result n
+                ASSIGN counts["copies/garden.canvas"] n ;
+                CALL c0de_paint/cpaint/CANVAS_COUNT
+                    PARAMETER canvas c ;
+                    RESULT result n
+                ASSIGN counts["original"] n ;
+            END FUNCTION
+            """;
+
+    /**
+     * A canvas goes to the client of the player as schematics of all three formats and as a canvas file, and comes back
+     * from them; the files have the data version of the server and the types of the block entities (tasks 9.11, 9.12).
+     */
+    public static void canvasesAreExportedAndSaved(GameTestHelper helper) {
+        LocalSchematics.install();
+        UUID player = UUID.randomUUID();
+        Path folder = folder();
+        LocalSchematics.add(player, folder);
+        Cursor cursor = Processes.cursor(helper, EXPORT, Map.of(), player);
+        Processes.finish(helper, cursor, () -> {
+            LocalSchematics.remove(player);
+            helper.assertTrue(
+                    cursor.state() == CursorState.FINISHED, "The program didn't finish: " + cursor.error());
+            Map<String, Value> counts = ((HashValue) cursor.results().get("counts")).elements();
+            Value original = counts.get("original");
+            helper.assertTrue(new IntegerValue(6).equals(original), "The garden has " + original + " voxels");
+            helper.assertTrue(counts.size() == 5, "counts: " + counts);
+            counts.forEach((file, count) -> helper.assertTrue(
+                    count.equals(original), file + " has " + count + " voxels instead of " + original));
+            Map<String, Object> structure;
+            try {
+                structure = Nbt.read(Files.readAllBytes(folder.resolve("copies/garden.nbt")), 1 << 20);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            helper.assertTrue(
+                    structure.get("DataVersion") instanceof Integer version && version > 2586,
+                    "The data version is " + structure.get("DataVersion"));
+            boolean sign = ((List<?>) structure.get("blocks"))
+                    .stream()
+                    .anyMatch(block -> block instanceof Map<?, ?> map
+                            && map.get("nbt") instanceof Map<?, ?> nbt
+                            && "minecraft:sign".equals(nbt.get("id")));
+            helper.assertTrue(sign, "The sign has no block entity of the type minecraft:sign: " + structure);
+            helper.succeed();
+        });
+    }
+
     /** A process whose player isn't online can't read schematics. */
     public static void schematicsNeedThePlayerOnline(GameTestHelper helper) {
         LocalSchematics.install();

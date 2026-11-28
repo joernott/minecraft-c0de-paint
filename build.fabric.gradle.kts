@@ -50,6 +50,8 @@ dependencies {
     modImplementation("net.fabricmc.fabric-api:fabric-api:${sc.properties.get("deps.fabric_api")}")
     // c0de of the same Minecraft version, which runs the programs that use the library
     modImplementation(c0de("fabric", sc.current.version, sc.properties["deps.c0de"]))
+    // The canvas files of LOAD_CANVAS and SAVE_CANVAS are YAML, read with the snakeyaml that c0de embeds (task 9.12)
+    compileOnly("org.snakeyaml:snakeyaml-engine:3.2")
     // c0de embeds snakeyaml and, since 0.6.0, kdbx and Bouncy Castle (its persistent vault) with jar-in-jar; the
     // development runs before 26.1 don't load the embedded jars
     if (sc.current.parsed < "26.1") {

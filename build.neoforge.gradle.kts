@@ -27,6 +27,8 @@ repositories {
 dependencies {
     // c0de of the same Minecraft version, which runs the programs that use the library
     implementation(c0de("neoforge", sc.current.version, sc.properties["deps.c0de"]))
+    // The canvas files of LOAD_CANVAS and SAVE_CANVAS are YAML, read with the snakeyaml that c0de embeds (task 9.12)
+    compileOnly("org.snakeyaml:snakeyaml-engine:3.2")
 }
 
 // The canvas and the library are compiled into every node

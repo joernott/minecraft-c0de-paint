@@ -95,6 +95,24 @@ final class Args {
         return NativeFunction.Parameter.withDefault(name, "STRING", TEXT, new StringValue(defaultValue));
     }
 
+    static NativeFunction.Parameter flag(String name, boolean defaultValue) {
+        return NativeFunction.Parameter.withDefault(
+                name,
+                "BOOLEAN",
+                value -> value instanceof de.joernott.c0de.core.value.BooleanValue,
+                defaultValue
+                        ? de.joernott.c0de.core.value.BooleanValue.TRUE
+                        : de.joernott.c0de.core.value.BooleanValue.FALSE);
+    }
+
+    static String string(NativeCall call, String name) {
+        return ((de.joernott.c0de.core.value.StringValue) call.argument(name)).value();
+    }
+
+    static boolean flag(NativeCall call, String name) {
+        return ((de.joernott.c0de.core.value.BooleanValue) call.argument(name)).value();
+    }
+
     static NativeFunction.Parameter integer(String name, long defaultValue) {
         return NativeFunction.Parameter.withDefault(name, "INTEGER", INTEGER, new IntegerValue(defaultValue));
     }

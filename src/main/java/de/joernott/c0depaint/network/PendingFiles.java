@@ -17,12 +17,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import net.minecraft.server.MinecraftServer;
 
 /**
  * The schematics that processes wait for (task 9.5, docs/concept.md#files): a function sends the name to the client
  * of the player who runs the process and returns {@link NativeResult#waitForValue()}; the cursor calls it again in
- * every step until the file, an error or the timeout ends the call. Built like the requests of c0de net.
+ * every step until the file, an error or the timeout ends the call. Built like the requests of c0de net. Files to
+ * write go the other way, in parts after their request; the client answers when it has written them (tasks 9.11 and
+ * 9.12).
  *
  * <p>Only used on the server thread.
  */
@@ -42,6 +45,9 @@ public final class PendingFiles implements SchematicsLibrary.Files {
         Optional<String> unavailable(MinecraftServer server, UUID player);
 
         void send(MinecraftServer server, UUID player, SchematicRequestPayload request);
+
+        /** Sends a part of a file to write, after its request. */
+        void send(MinecraftServer server, UUID player, SchematicWritePayload part);
 
         void cancel(MinecraftServer server, UUID player, long id);
     }
@@ -89,19 +95,32 @@ public final class PendingFiles implements SchematicsLibrary.Files {
 
     @Override
     public NativeResult read(NativeCall call, String name, long maxBytes, Function<byte[], NativeResult> then) {
-        return run(call, false, name, maxBytes, then);
+        return run(call, SchematicRequestPayload.READ, name, maxBytes, null, false, then);
+    }
+
+    @Override
+    public NativeResult write(
+            NativeCall call, String name, byte[] bytes, boolean overwrite, Supplier<NativeResult> then) {
+        // The client answers a write with an empty answer
+        return run(call, SchematicRequestPayload.WRITE, name, bytes.length, bytes, overwrite, answer -> then.get());
     }
 
     @Override
     public NativeResult list(NativeCall call, String folder, Function<List<String>, NativeResult> then) {
-        return run(call, true, folder, MAX_LIST_BYTES, bytes -> {
+        return run(call, SchematicRequestPayload.LIST, folder, MAX_LIST_BYTES, null, false, bytes -> {
             String text = new String(bytes, StandardCharsets.UTF_8);
             return then.apply(text.isEmpty() ? List.of() : Arrays.asList(text.split("\n")));
         });
     }
 
     private static NativeResult run(
-            NativeCall call, boolean list, String name, long maxBytes, Function<byte[], NativeResult> then) {
+            NativeCall call,
+            int action,
+            String name,
+            long maxBytes,
+            byte[] file,
+            boolean overwrite,
+            Function<byte[], NativeResult> then) {
         if (!(call.process().host() instanceof ProcessHost host)) {
             throw new PaintException(PaintError.INVALID_ARGUMENT, "c0de_paint/schematics only works in the game");
         }
@@ -116,7 +135,9 @@ public final class PendingFiles implements SchematicsLibrary.Files {
                         "Nobody runs the process: it was started without a player and its trigger block has no owner");
             }
             long id = nextId++;
-            pending = new Pending(id, call.process(), player, new SchematicRequestPayload(id, list, name, maxBytes), maxBytes);
+            SchematicRequestPayload request = new SchematicRequestPayload(id, action, name, maxBytes, overwrite);
+            // The answer of a write is empty
+            pending = new Pending(id, call.process(), player, request, file == null ? maxBytes : 0);
             BY_PROCESS.put(call.process(), pending);
             BY_ID.put(id, pending);
             Optional<String> unavailable = channel.unavailable(host.server(), player);
@@ -126,6 +147,11 @@ public final class PendingFiles implements SchematicsLibrary.Files {
             }
             pending.deadline = System.currentTimeMillis() + TIMEOUT_SECONDS * 1000L;
             channel.send(host.server(), player, pending.request);
+            if (file != null) {
+                for (SchematicWritePayload part : SchematicWritePayload.parts(id, file)) {
+                    channel.send(host.server(), player, part);
+                }
+            }
         }
         pending.lastCalled = tick;
         if (pending.done()) {

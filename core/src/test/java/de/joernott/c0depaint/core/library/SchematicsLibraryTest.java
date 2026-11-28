@@ -154,6 +154,107 @@ class SchematicsLibraryTest {
     }
 
     @Test
+    void canvasesAreExportedAndSaved() {
+        Map<String, Value> results =
+                Programs.results("    RESULT counts HASH INTEGER\n    RESULT names ARRAY STRING\n", """
+                VARIABLE c TYPE c0de_paint/cpaint/CANVAS
+                VARIABLE back TYPE c0de_paint/cpaint/CANVAS
+                VARIABLE n INTEGER
+                VARIABLE files HASH STRING
+                ASSIGN files["copies/gate.litematic"] "" ;
+                ASSIGN files["copies/gate.nbt"] "" ;
+                ASSIGN files["copies/gate.bp"] "" ;
+                CALL c0de_paint/schematics/SCHEMATIC_LOAD
+                    PARAMETER file "gate.nbt" ;
+                    RESULT result c
+                EACH file files
+                BEGIN
+                    CALL c0de_paint/schematics/EXPORT_SCHEMATIC
+                        PARAMETER canvas c ;
+                        PARAMETER file file ;
+                    CALL c0de_paint/schematics/SCHEMATIC_LOAD
+                        PARAMETER file file ;
+                        RESULT result back
+                    CALL c0de_paint/cpaint/CANVAS_COUNT
+                        PARAMETER canvas back ;
+                        RESULT result n
+                    ASSIGN counts[file] n ;
+                END EACH
+                CALL c0de_paint/cpaint/SAVE_CANVAS
+                    PARAMETER canvas c ;
+                    PARAMETER file "copies/gate" ;
+                CALL c0de_paint/cpaint/SAVE_CANVAS
+                    PARAMETER canvas c ;
+                    PARAMETER file "copies/gate.canvas" ;
+                    PARAMETER overwrite TRUE ;
+                CALL c0de_paint/cpaint/LOAD_CANVAS
+                    PARAMETER file "copies/gate" ;
+                    RESULT result back
+                CALL c0de_paint/cpaint/CANVAS_COUNT
+                    PARAMETER canvas back ;
+                    RESULT result n
+                ASSIGN counts["copies/gate.canvas"] n ;
+                CALL c0de_paint/schematics/SCHEMATIC_LIST
+                    PARAMETER folder "copies" ;
+                    RESULT result names
+                """);
+        Map<String, Value> counts = ((HashValue) results.get("counts")).elements();
+        assertEquals(4, counts.size());
+        counts.forEach((file, count) -> assertEquals(new IntegerValue(6), count, file));
+        assertEquals(
+                List.of(
+                        new StringValue("copies/gate.bp"),
+                        new StringValue("copies/gate.canvas"),
+                        new StringValue("copies/gate.litematic"),
+                        new StringValue("copies/gate.nbt")),
+                ((ArrayValue) results.get("names")).elements());
+    }
+
+    @Test
+    void filesAreOnlyReplacedOnRequest() {
+        Programs.crashes(PaintError.SCHEMATIC_EXISTS.code(), """
+                VARIABLE c TYPE c0de_paint/cpaint/CANVAS
+                CALL c0de_paint/schematics/SCHEMATIC_LOAD
+                    PARAMETER file "gate.nbt" ;
+                    RESULT result c
+                CALL c0de_paint/schematics/EXPORT_SCHEMATIC
+                    PARAMETER canvas c ;
+                    PARAMETER file "gate.nbt" ;
+                """);
+        Programs.crashes(PaintError.CANVAS_EMPTY.code(), """
+                VARIABLE c TYPE c0de_paint/cpaint/CANVAS
+                CALL c0de_paint/schematics/EXPORT_SCHEMATIC
+                    PARAMETER canvas c ;
+                    PARAMETER file "empty.bp" ;
+                """);
+        Programs.crashes(PaintError.INVALID_ARGUMENT.code(), """
+                VARIABLE c TYPE c0de_paint/cpaint/CANVAS
+                CALL c0de_paint/schematics/EXPORT_SCHEMATIC
+                    PARAMETER canvas c ;
+                    PARAMETER file "gate.schem" ;
+                """);
+        Programs.crashes(PaintError.SCHEMATIC_NOT_FOUND.code(), """
+                VARIABLE c TYPE c0de_paint/cpaint/CANVAS
+                CALL c0de_paint/cpaint/LOAD_CANVAS
+                    PARAMETER file "nothing" ;
+                    RESULT result c
+                """);
+        Programs.SCHEMATICS.put(
+                "broken.canvas",
+                "format: c0de_paint canvas\nversion: 1\nrows: [\"0 0 0: 3\"]\n"
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        // c0de_paint/cpaint has the errors of the files as constants too
+        Programs.crashes(PaintError.SCHEMATIC_INVALID.code(), """
+                VARIABLE c TYPE c0de_paint/cpaint/CANVAS
+                VARIABLE code INTEGER
+                ASSIGN code c0de_paint/cpaint/SCHEMATIC_INVALID ;
+                CALL c0de_paint/cpaint/LOAD_CANVAS
+                    PARAMETER file "broken" ;
+                    RESULT result c
+                """);
+    }
+
+    @Test
     void theFolderIsListed() {
         Map<String, Value> results =
                 Programs.results("    RESULT all ARRAY STRING\n    RESULT castles ARRAY STRING\n", """

@@ -26,6 +26,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /** Runs programs with c0de_paint/cpaint on the interpreter of c0de, as the mod does. */
 public final class Programs {
@@ -54,12 +55,22 @@ public final class Programs {
                     .filter(name -> folder.isEmpty() || name.startsWith(folder + "/"))
                     .toList());
         }
+
+        @Override
+        public NativeResult write(
+                NativeCall call, String name, byte[] bytes, boolean overwrite, Supplier<NativeResult> then) {
+            if (!overwrite && SCHEMATICS.containsKey(name)) {
+                return NativeResult.error(PaintError.SCHEMATIC_EXISTS.code(), name + " exists already");
+            }
+            SCHEMATICS.put(name, bytes);
+            return then.get();
+        }
     };
 
     /** The libraries with the settings of the tests. */
     public static LibraryRegistry libraries() {
         return new LibraryRegistry()
-                .add(new CpaintLibrary(() -> config))
+                .add(new CpaintLibrary(() -> config, PaintWorld.NONE, FILES))
                 .add(new SchematicsLibrary(() -> config, FILES, SchematicsLibrary.Server.NONE));
     }
 

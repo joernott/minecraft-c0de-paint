@@ -46,6 +46,11 @@ public class NeoForgeGameTests {
         SchematicTests.schematicsNeedThePlayerOnline(helper);
     }
 
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void canvasesAreExportedAndSaved(GameTestHelper helper) {
+        SchematicTests.canvasesAreExportedAndSaved(helper);
+    }
+
     @GameTest(template = "empty")
     public static void inventoryBlocksFollowTheSlots(GameTestHelper helper) {
         InventoryTests.inventoryBlocksFollowTheSlots(helper);

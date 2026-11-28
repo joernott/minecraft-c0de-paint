@@ -80,7 +80,15 @@ public final class PaintConfig {
             "Read the schematics in the folder schematics of this computer for the c0de processes you run. With",
             "false, the functions of c0de_paint/schematics raise SCHEMATICS_DISABLED.");
 
-    public static final List<Setting<?>> CLIENT = List.of(ALLOW_SCHEMATICS);
+    /** Whether the client writes schematics and canvas files for the processes of its player (tasks 9.11, 9.12). */
+    public static final BooleanSetting ALLOW_SCHEMATIC_WRITES = new BooleanSetting(
+            "allowSchematicWrites",
+            true,
+            "Write the files of EXPORT_SCHEMATIC and SAVE_CANVAS into the folder schematics of this computer for the",
+            "c0de processes you run; files that exist are only replaced if the program asks for it. With false,",
+            "they raise SCHEMATICS_DISABLED.");
+
+    public static final List<Setting<?>> CLIENT = List.of(ALLOW_SCHEMATICS, ALLOW_SCHEMATIC_WRITES);
 
     private final Map<Setting<?>, Object> values;
     private final List<String> problems;

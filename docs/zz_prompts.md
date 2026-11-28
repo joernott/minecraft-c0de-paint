@@ -140,3 +140,7 @@ I have downloaded some schematics and placed a litematica and a create (.nbt) va
 Raise the default canvasMax to 255
 
 The function encounters problems with chunks that are not loaded. Please handle placing large structures the sme way you handle the placement of large programs
+
+hoew do I tell the program to ignore blocks that don't exist in game?
+
+my tests were fine. Please also add support for Axioms .ab files and add an EXPORT_SCHEMATIC function. the main cpaint library should also get two functions "LOD_CANVAS" and "SAVE_CANVAS" that store a canvas as yaml file with the suffix ".canvas" into the schematic folder

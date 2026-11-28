@@ -156,10 +156,23 @@ public final class Nbt {
         return length;
     }
 
-    /** Writes a root compound as gzipped NBT, e.g. for the tests and the runner library. */
+    /** Writes a root compound as gzipped NBT, the form of schematic files. */
     public static byte[] write(Map<String, Object> root) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(new GZIPOutputStream(bytes))) {
+            out.writeByte(COMPOUND);
+            out.writeUTF("");
+            writeCompound(out, root);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return bytes.toByteArray();
+    }
+
+    /** Writes a root compound as uncompressed NBT, e.g. the header of an Axiom blueprint. */
+    public static byte[] writeUncompressed(Map<String, Object> root) {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(bytes)) {
             out.writeByte(COMPOUND);
             out.writeUTF("");
             writeCompound(out, root);
@@ -192,9 +205,10 @@ public final class Nbt {
             }
             case String s -> out.writeUTF(s);
             case List<?> list -> {
-                out.writeByte(list.isEmpty() ? END : type(list.getFirst()));
-                out.writeInt(list.size());
-                for (Object element : list) {
+                List<?> elements = homogeneous(list);
+                out.writeByte(elements.isEmpty() ? END : type(elements.getFirst()));
+                out.writeInt(elements.size());
+                for (Object element : elements) {
                     writePayload(out, element);
                 }
             }
@@ -215,6 +229,22 @@ public final class Nbt {
                 throw new IllegalArgumentException(
                         "Not a tag: " + value.getClass().getSimpleName());
         }
+    }
+
+    /**
+     * The elements of a list tag, which all have one type: a list with several types (allowed in SNBT since Minecraft
+     * 1.21.5) is written as Minecraft writes it, every element that isn't a compound wrapped in a compound with the
+     * key "".
+     */
+    private static List<?> homogeneous(List<?> list) {
+        if (list.stream().map(Nbt::type).distinct().count() <= 1) {
+            return list;
+        }
+        List<Object> wrapped = new ArrayList<>();
+        for (Object element : list) {
+            wrapped.add(element instanceof Map<?, ?> ? element : Map.of("", element));
+        }
+        return wrapped;
     }
 
     private static int type(Object value) {
@@ -324,6 +354,245 @@ public final class Nbt {
             }
         }
         text.append('"');
+    }
+
+    /**
+     * The compound of an SNBT text, as {@link #snbt} and Minecraft write it (task 9.11): the data of blocks, which a
+     * canvas keeps as text, for the files of EXPORT_SCHEMATIC.
+     *
+     * @throws NbtException if the text isn't a compound in SNBT
+     */
+    public static Map<String, Object> parse(String text) {
+        SnbtParser parser = new SnbtParser(text);
+        Object value = parser.value(0);
+        parser.skipSpaces();
+        if (parser.pos != text.length()) {
+            throw parser.error("text after the end");
+        }
+        if (!(value instanceof Map<?, ?> map)) {
+            throw new NbtException("The data is not a compound: " + text);
+        }
+        @SuppressWarnings("unchecked")
+        Map<String, Object> compound = (Map<String, Object>) map;
+        return compound;
+    }
+
+    /** Reads SNBT: compounds, lists, arrays, numbers with their suffixes, quoted and plain strings. */
+    private static final class SnbtParser {
+        private static final Pattern DOUBLE =
+                Pattern.compile("[-+]?(?:[0-9]+[.]?|[0-9]*[.][0-9]+)(?:e[-+]?[0-9]+)?d?", Pattern.CASE_INSENSITIVE);
+        private static final Pattern FLOAT =
+                Pattern.compile("[-+]?(?:[0-9]+[.]?|[0-9]*[.][0-9]+)(?:e[-+]?[0-9]+)?f", Pattern.CASE_INSENSITIVE);
+        private static final Pattern INTEGER = Pattern.compile("[-+]?(?:0|[1-9][0-9]*)([bslBSL]?)");
+
+        private final String text;
+        private int pos;
+
+        SnbtParser(String text) {
+            this.text = text;
+        }
+
+        NbtException error(String problem) {
+            return new NbtException("Not valid SNBT at character " + pos + ": " + problem);
+        }
+
+        void skipSpaces() {
+            while (pos < text.length() && Character.isWhitespace(text.charAt(pos))) {
+                pos++;
+            }
+        }
+
+        boolean consume(char c) {
+            skipSpaces();
+            if (pos < text.length() && text.charAt(pos) == c) {
+                pos++;
+                return true;
+            }
+            return false;
+        }
+
+        void expect(char c) {
+            if (!consume(c)) {
+                throw error("expected " + c);
+            }
+        }
+
+        Object value(int depth) {
+            if (depth > MAX_DEPTH) {
+                throw error("nested deeper than " + MAX_DEPTH);
+            }
+            skipSpaces();
+            if (pos >= text.length()) {
+                throw error("the text ends too early");
+            }
+            char c = text.charAt(pos);
+            if (c == '{') {
+                return compound(depth);
+            }
+            if (c == '[') {
+                return list(depth);
+            }
+            if (c == '"' || c == '\'') {
+                return quoted();
+            }
+            return plain(word());
+        }
+
+        Map<String, Object> compound(int depth) {
+            expect('{');
+            Map<String, Object> compound = new LinkedHashMap<>();
+            if (consume('}')) {
+                return compound;
+            }
+            do {
+                skipSpaces();
+                if (pos >= text.length()) {
+                    throw error("the compound has no }");
+                }
+                char c = text.charAt(pos);
+                String key = c == '"' || c == '\'' ? quoted() : word();
+                if (key.isEmpty() && c != '"' && c != '\'') {
+                    throw error("a key is missing");
+                }
+                expect(':');
+                compound.put(key, value(depth + 1));
+            } while (consume(','));
+            expect('}');
+            return compound;
+        }
+
+        Object list(int depth) {
+            expect('[');
+            skipSpaces();
+            // Arrays: [B; ...], [I; ...], [L; ...]
+            if (pos + 1 < text.length() && text.charAt(pos + 1) == ';' && "BIL".indexOf(text.charAt(pos)) >= 0) {
+                char kind = text.charAt(pos);
+                pos += 2;
+                List<Long> numbers = new ArrayList<>();
+                if (!consume(']')) {
+                    do {
+                        Object number = plain(word());
+                        if (!(number instanceof Number n) || number instanceof Float || number instanceof Double) {
+                            throw error("an array has an element that isn't a whole number");
+                        }
+                        numbers.add(n.longValue());
+                    } while (consume(','));
+                    expect(']');
+                }
+                return switch (kind) {
+                    case 'B' -> {
+                        byte[] array = new byte[numbers.size()];
+                        for (int i = 0; i < array.length; i++) {
+                            array[i] = numbers.get(i).byteValue();
+                        }
+                        yield array;
+                    }
+                    case 'I' -> numbers.stream().mapToInt(Long::intValue).toArray();
+                    default -> numbers.stream().mapToLong(Long::longValue).toArray();
+                };
+            }
+            List<Object> list = new ArrayList<>();
+            if (consume(']')) {
+                return list;
+            }
+            do {
+                list.add(value(depth + 1));
+            } while (consume(','));
+            expect(']');
+            return list;
+        }
+
+        String quoted() {
+            char quote = text.charAt(pos++);
+            StringBuilder s = new StringBuilder();
+            while (pos < text.length()) {
+                char c = text.charAt(pos++);
+                if (c == quote) {
+                    return s.toString();
+                }
+                if (c != '\\') {
+                    s.append(c);
+                    continue;
+                }
+                if (pos >= text.length()) {
+                    break;
+                }
+                char escaped = text.charAt(pos++);
+                switch (escaped) {
+                    case 'n' -> s.append('\n');
+                    case 'r' -> s.append('\r');
+                    case 't' -> s.append('\t');
+                    case 'b' -> s.append('\b');
+                    case 'f' -> s.append('\f');
+                    case 's' -> s.append(' ');
+                    case 'u' -> {
+                        if (pos + 4 > text.length()) {
+                            throw error("an escape \\u has less than four digits");
+                        }
+                        try {
+                            s.append((char) Integer.parseInt(text.substring(pos, pos + 4), 16));
+                        } catch (NumberFormatException e) {
+                            throw error("an escape \\u has a character that isn't hexadecimal");
+                        }
+                        pos += 4;
+                    }
+                    default -> s.append(escaped);
+                }
+            }
+            throw error("a string has no closing quote");
+        }
+
+        /** An unquoted word: letters, digits and _-.+ */
+        String word() {
+            skipSpaces();
+            int start = pos;
+            while (pos < text.length()) {
+                char c = text.charAt(pos);
+                if (Character.isLetterOrDigit(c) || c == '_' || c == '-' || c == '.' || c == '+') {
+                    pos++;
+                } else {
+                    break;
+                }
+            }
+            return text.substring(start, pos);
+        }
+
+        /** A number with its type, true and false as bytes, other words as strings. */
+        Object plain(String word) {
+            if (word.isEmpty()) {
+                throw error("a value is missing");
+            }
+            try {
+                java.util.regex.Matcher integer = INTEGER.matcher(word);
+                if (integer.matches()) {
+                    String digits = integer.group(1).isEmpty() ? word : word.substring(0, word.length() - 1);
+                    return switch (integer.group(1)) {
+                        case "b", "B" -> Byte.parseByte(digits);
+                        case "s", "S" -> Short.parseShort(digits);
+                        case "l", "L" -> Long.parseLong(digits);
+                        default -> Integer.parseInt(digits);
+                    };
+                }
+                if (FLOAT.matcher(word).matches()) {
+                    return Float.parseFloat(word.substring(0, word.length() - 1));
+                }
+                if (DOUBLE.matcher(word).matches() && (word.contains(".") || word.matches("(?i).*[ed].*"))) {
+                    String number = word.toLowerCase(java.util.Locale.ROOT).endsWith("d")
+                            ? word.substring(0, word.length() - 1)
+                            : word;
+                    return Double.parseDouble(number);
+                }
+            } catch (NumberFormatException e) {
+                // Too large for its type: Minecraft keeps such a word as a string
+            }
+            if (word.equalsIgnoreCase("true")) {
+                return (byte) 1;
+            }
+            if (word.equalsIgnoreCase("false")) {
+                return (byte) 0;
+            }
+            return word;
+        }
     }
 
     /** A stream that fails when more than a number of bytes are read from it. */

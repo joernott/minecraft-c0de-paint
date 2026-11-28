@@ -1,7 +1,10 @@
 package de.joernott.c0depaint.core.schematic;
 
 import de.joernott.c0depaint.core.canvas.Block;
+import java.nio.BufferUnderflowException;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -10,8 +13,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * A schematic of Litematica ({@code .litematic}) or a structure file of Minecraft and Create ({@code .nbt}), read
- * without Minecraft (task 9.4, docs/concept.md#schematics-020).
+ * A schematic of Litematica ({@code .litematic}), a structure file of Minecraft and Create ({@code .nbt}) or a
+ * blueprint of Axiom ({@code .bp}, task 9.10), read without Minecraft (task 9.4, docs/concept.md#schematics-020).
  *
  * <p>The voxels are kept as in the file (a palette and the packed or listed states) and are decoded while they are
  * visited, so a large schematic costs about as much memory as its file. The minimum corner of the schematic is 0, 0,
@@ -20,6 +23,12 @@ import java.util.Set;
 public final class Schematic {
     /** The first data version of Minecraft 1.13, the oldest that is read. */
     public static final int MIN_DATA_VERSION = 1631;
+
+    /** The first four bytes of an Axiom blueprint. */
+    public static final int AXIOM_MAGIC = 0x0AE5BB36;
+
+    /** The data version of a file that doesn't say it: the current version of Minecraft, which nothing upgrades. */
+    static final int CURRENT_VERSION = Integer.MAX_VALUE;
 
     private static final Set<String> NOT_SET =
             Set.of("minecraft:air", "minecraft:cave_air", "minecraft:void_air", "minecraft:structure_void");
@@ -61,6 +70,7 @@ public final class Schematic {
             List<Block> palette,
             long[] packed,
             int bits,
+            int perLong,
             int[] listed,
             Map<Long, Map<String, Object>> data) {}
 
@@ -95,6 +105,12 @@ public final class Schematic {
      */
     public static Schematic read(String name, byte[] bytes, long maxBytes, String region, Upgrader upgrader) {
         String lower = name.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".bp")) {
+            if (region != null && !region.isEmpty()) {
+                throw new IllegalArgumentException(name + " has no regions; only a .litematic has");
+            }
+            return blueprint(name, bytes, maxBytes, upgrader);
+        }
         Map<String, Object> root;
         try {
             root = Nbt.read(bytes, maxBytes);
@@ -110,7 +126,7 @@ public final class Schematic {
             }
             return structure(name, root, upgrader);
         }
-        throw new IllegalArgumentException(name + " is neither a .litematic nor a .nbt file");
+        throw new IllegalArgumentException(name + " is not a .litematic, .nbt or .bp file");
     }
 
     // ---------- .litematic ----------
@@ -166,7 +182,19 @@ public final class Schematic {
             }
             entities += list(tag, "Entities").size();
             regions.add(new Region(
-                    entry.getKey(), min[0], min[1], min[2], abs[0], abs[1], abs[2], palette, packed, bits, null, data));
+                    entry.getKey(),
+                    min[0],
+                    min[1],
+                    min[2],
+                    abs[0],
+                    abs[1],
+                    abs[2],
+                    palette,
+                    packed,
+                    bits,
+                    0,
+                    null,
+                    data));
         }
         if (regions.isEmpty()) {
             throw new IllegalArgumentException(name + " has no regions");
@@ -211,8 +239,164 @@ public final class Schematic {
                 data.put(key(pos[0], pos[1], pos[2]), cast(nbt));
             }
         }
-        Region region = new Region("", 0, 0, 0, size[0], size[1], size[2], palette, null, 0, listed, data);
+        Region region = new Region("", 0, 0, 0, size[0], size[1], size[2], palette, null, 0, 0, listed, data);
         return normalized("nbt", dataVersion, list(root, "entities").size(), List.of(region));
+    }
+
+    // ---------- .bp (blueprints of Axiom) ----------
+
+    /**
+     * A blueprint of Axiom: the magic number, then the header (NBT), the thumbnail (PNG) and the blocks (gzipped
+     * NBT), each after its length. The blocks are sections of 16³ voxels like those of chunks; the block entities have
+     * the coordinates of the blueprint.
+     */
+    private static Schematic blueprint(String name, byte[] bytes, long maxBytes, Upgrader upgrader) {
+        Map<String, Object> root;
+        try {
+            ByteBuffer buffer = ByteBuffer.wrap(bytes);
+            if (bytes.length < 4 || buffer.getInt() != AXIOM_MAGIC) {
+                throw new IllegalArgumentException(name + " is not a blueprint of Axiom");
+            }
+            // The header and the thumbnail
+            skip(buffer, name);
+            skip(buffer, name);
+            int length = buffer.getInt();
+            if (length < 0 || length > buffer.remaining()) {
+                throw new IllegalArgumentException(name + " ends too early");
+            }
+            root = Nbt.read(Arrays.copyOfRange(bytes, buffer.position(), buffer.position() + length), maxBytes);
+        } catch (BufferUnderflowException e) {
+            throw new IllegalArgumentException(name + " ends too early");
+        } catch (Nbt.NbtException e) {
+            throw new IllegalArgumentException(name + " is not a blueprint: " + e.getMessage());
+        }
+        int dataVersion = integer(root, "DataVersion", 0);
+        if (dataVersion <= 0) {
+            dataVersion = CURRENT_VERSION;
+        } else if (dataVersion < MIN_DATA_VERSION) {
+            throw new IllegalArgumentException(name + " was saved before Minecraft 1.13 and can't be read");
+        }
+        List<Region> regions = new ArrayList<>();
+        Map<Long, Map<Long, Map<String, Object>>> dataBySection = new HashMap<>();
+        for (Object element : list(root, "BlockRegion")) {
+            Map<String, Object> section = asCompound(element, name);
+            int sx = integer(section, "X", 0);
+            int sy = integer(section, "Y", 0);
+            int sz = integer(section, "Z", 0);
+            Map<String, Object> states = compound(section, "BlockStates");
+            List<Block> palette = palette(list(states, "palette"), name, dataVersion, upgrader);
+            // As in the sections of chunks: no data for one block, otherwise at least 4 bits
+            int bits = palette.size() == 1 ? 0 : Math.max(4, 32 - Integer.numberOfLeadingZeros(palette.size() - 1));
+            int perLong = bits == 0 ? 0 : 64 / bits;
+            long[] packed = new long[0];
+            if (bits > 0) {
+                if (!(states.get("data") instanceof long[] data) || data.length < (4096 + perLong - 1) / perLong) {
+                    throw new IllegalArgumentException(
+                            name + ": the block states of the section " + sx + ", " + sy + ", " + sz + " are missing");
+                }
+                packed = data;
+            }
+            Map<Long, Map<String, Object>> data = new HashMap<>();
+            dataBySection.put(sectionKey(sx, sy, sz), data);
+            regions.add(new Region(
+                    sx + "," + sy + "," + sz,
+                    sx * 16,
+                    sy * 16,
+                    sz * 16,
+                    16,
+                    16,
+                    16,
+                    palette,
+                    packed,
+                    bits,
+                    perLong,
+                    null,
+                    data));
+        }
+        if (regions.isEmpty()) {
+            throw new IllegalArgumentException(name + " has no blocks");
+        }
+        for (Object element : list(root, "BlockEntities")) {
+            Map<String, Object> blockEntity = asCompound(element, name);
+            int x = integer(blockEntity, "x", 0);
+            int y = integer(blockEntity, "y", 0);
+            int z = integer(blockEntity, "z", 0);
+            Map<Long, Map<String, Object>> data = dataBySection.get(sectionKey(x >> 4, y >> 4, z >> 4));
+            if (data != null) {
+                data.put(key(x & 15, y & 15, z & 15), blockEntity);
+            }
+        }
+        return tight(normalized("bp", dataVersion, list(root, "Entities").size(), regions));
+    }
+
+    private static long sectionKey(int sx, int sy, int sz) {
+        return key(sx & 0x1FFFFF, sy & 0x1FFFFF, sz & 0x1FFFFF);
+    }
+
+    private static void skip(ByteBuffer buffer, String name) {
+        int length = buffer.getInt();
+        if (length < 0 || length > buffer.remaining()) {
+            throw new IllegalArgumentException(name + " ends too early");
+        }
+        buffer.position(buffer.position() + length);
+    }
+
+    /**
+     * The schematic moved so that its minimum corner is that of its blocks, with the size of its blocks: the sections
+     * of a blueprint are larger than its blocks.
+     */
+    private static Schematic tight(Schematic schematic) {
+        int[] min = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE};
+        int[] max = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        Upgrader keep = new Upgrader() {
+            @Override
+            public Block upgrade(Block block, int dataVersion) {
+                return block;
+            }
+
+            @Override
+            public Block blockEntity(Block block, Map<String, Object> blockEntity, int dataVersion) {
+                return block;
+            }
+        };
+        schematic.forEach(
+                (x, y, z, block) -> {
+                    min[0] = Math.min(min[0], x);
+                    min[1] = Math.min(min[1], y);
+                    min[2] = Math.min(min[2], z);
+                    max[0] = Math.max(max[0], x);
+                    max[1] = Math.max(max[1], y);
+                    max[2] = Math.max(max[2], z);
+                },
+                keep);
+        if (min[0] == Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("The blueprint has no blocks");
+        }
+        List<Region> moved = new ArrayList<>();
+        for (Region r : schematic.regions) {
+            moved.add(new Region(
+                    r.name,
+                    r.minX - min[0],
+                    r.minY - min[1],
+                    r.minZ - min[2],
+                    r.sizeX,
+                    r.sizeY,
+                    r.sizeZ,
+                    r.palette,
+                    r.packed,
+                    r.bits,
+                    r.perLong,
+                    r.listed,
+                    r.data));
+        }
+        return new Schematic(
+                schematic.format,
+                schematic.dataVersion,
+                max[0] - min[0] + 1,
+                max[1] - min[1] + 1,
+                max[2] - min[2] + 1,
+                schematic.entities,
+                moved);
     }
 
     // ---------- common ----------
@@ -246,6 +430,7 @@ public final class Schematic {
                     r.palette,
                     r.packed,
                     r.bits,
+                    r.perLong,
                     r.listed,
                     r.data));
         }
@@ -295,14 +480,23 @@ public final class Schematic {
                 for (int y = 0; y < r.sizeY; y++) {
                     for (int z = 0; z < r.sizeZ; z++) {
                         for (int x = 0; x < r.sizeX; x++, index++) {
-                            long bit = index * r.bits;
-                            int word = (int) (bit >>> 6);
-                            int offset = (int) (bit & 63);
-                            long value = r.packed[word] >>> offset;
-                            if (offset + r.bits > 64) {
-                                value |= r.packed[word + 1] << (64 - offset);
+                            int state;
+                            if (r.bits == 0) {
+                                state = 0;
+                            } else if (r.perLong > 0) {
+                                // Axiom: entries don't span longs, like the sections of chunks
+                                long value = r.packed[(int) (index / r.perLong)] >>> ((index % r.perLong) * r.bits);
+                                state = (int) (value & mask);
+                            } else {
+                                long bit = index * r.bits;
+                                int word = (int) (bit >>> 6);
+                                int offset = (int) (bit & 63);
+                                long value = r.packed[word] >>> offset;
+                                if (offset + r.bits > 64) {
+                                    value |= r.packed[word + 1] << (64 - offset);
+                                }
+                                state = (int) (value & mask);
                             }
-                            int state = (int) (value & mask);
                             visit(r, x, y, z, state, visitor, upgrader);
                         }
                     }

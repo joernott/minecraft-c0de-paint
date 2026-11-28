@@ -22,8 +22,10 @@ public enum PaintError {
     SCHEMATIC_TOO_LARGE(1105, true, "schematics"),
     /** The player who runs the process is not online or has no c0de paint on the client. */
     CLIENT_UNAVAILABLE(1106, true, "schematics"),
-    /** The client of the player doesn't read schematics (allowSchematics is false). */
-    SCHEMATICS_DISABLED(1107, true, "schematics");
+    /** The client of the player doesn't read or write schematics (allowSchematics, allowSchematicWrites). */
+    SCHEMATICS_DISABLED(1107, true, "schematics"),
+    /** The file to write exists, and the call doesn't overwrite it (EXPORT_SCHEMATIC, SAVE_CANVAS; 0.2.0). */
+    SCHEMATIC_EXISTS(1108, true, "schematics");
 
     private final int code;
     private final boolean own;

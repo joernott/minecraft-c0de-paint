@@ -109,11 +109,40 @@ class PaintRunnerLibrariesTest {
     }
 
     @Test
+    void filesAreWrittenIntoTheFolder(@TempDir Path dir) throws IOException {
+        Path root = dir.resolve("schematics");
+        RunnerSchematics files = new RunnerSchematics(root);
+        byte[] first = {1, 2, 3};
+        files.write(null, "copies/a.bp", first, false, de.joernott.c0de.core.library.NativeResult::none);
+        assertTrue(java.util.Arrays.equals(first, Files.readAllBytes(root.resolve("copies/a.bp"))));
+        de.joernott.c0depaint.core.PaintException exists = org.junit.jupiter.api.Assertions.assertThrows(
+                de.joernott.c0depaint.core.PaintException.class,
+                () -> files.write(null, "copies/a.bp", new byte[] {4}, false, () -> null));
+        assertEquals(de.joernott.c0depaint.core.PaintError.SCHEMATIC_EXISTS, exists.error());
+        files.write(null, "copies/a.bp", new byte[] {4}, true, de.joernott.c0de.core.library.NativeResult::none);
+        assertEquals(1, Files.size(root.resolve("copies/a.bp")));
+        // Only schematics and canvases, only inside the folder, and no leftovers
+        for (String name : new String[] {"../a.bp", "a.txt", "copies/../../a.nbt", "/a.nbt"}) {
+            org.junit.jupiter.api.Assertions.assertThrows(
+                    IllegalArgumentException.class, () -> files.write(null, name, first, true, () -> null), name);
+        }
+        try (var listed = Files.list(root.resolve("copies"))) {
+            assertEquals(
+                    java.util.List.of("a.bp"),
+                    listed.map(p -> p.getFileName().toString()).toList());
+        }
+        assertTrue(Files.notExists(dir.resolve("a.bp")));
+    }
+
+    @Test
     void renderingWritesTheBlocksLayerByLayer(@TempDir Path dir) throws IOException {
         Path file = dir.resolve("render.yaml");
         PaintConfig settings = PaintConfig.defaults(PaintConfig.SERVER);
         LibraryRegistry registry = new LibraryRegistry()
-                .add(new CpaintLibrary(() -> settings, new RunnerWorld(file)))
+                .add(new CpaintLibrary(
+                        () -> settings,
+                        new RunnerWorld(file),
+                        de.joernott.c0depaint.core.library.SchematicsLibrary.Files.NONE))
                 .add(new de.joernott.c0de.core.library.Library() {
                     @Override
                     public String name() {

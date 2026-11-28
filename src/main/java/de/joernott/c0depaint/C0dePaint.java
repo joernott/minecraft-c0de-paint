@@ -34,16 +34,15 @@ public final class C0dePaint {
         } catch (IOException e) {
             LOGGER.error("Can't read {}, using the defaults", PaintConfig.SERVER_FILE, e);
         }
-        ModLibraries.register(new CpaintLibrary(C0dePaint::config, new MinecraftWorld()));
+        // The files of schematics and canvases are read and written on the clients of the players (tasks 9.5, 9.11, 9.12)
+        de.joernott.c0depaint.network.PendingFiles files = new de.joernott.c0depaint.network.PendingFiles();
+        ModLibraries.register(new CpaintLibrary(C0dePaint::config, new MinecraftWorld(), files));
         ModLibraries.registerConstant(VERSION_CONSTANT, new de.joernott.c0de.core.value.StringValue(VERSION));
-        // c0de_paint/schematics reads the schematics on the clients of the players (task 9.5)
         de.joernott.c0depaint.network.SchematicChannel.register();
         de.joernott.c0depaint.network.PendingFiles.channel(new de.joernott.c0depaint.network.SchematicChannel());
         Platform.INSTANCE.onServerTickEnd(de.joernott.c0depaint.network.PendingFiles::tick);
         ModLibraries.register(new de.joernott.c0depaint.core.library.SchematicsLibrary(
-                C0dePaint::config,
-                new de.joernott.c0depaint.network.PendingFiles(),
-                new de.joernott.c0depaint.world.MinecraftSchematics()));
+                C0dePaint::config, files, new de.joernott.c0depaint.world.MinecraftSchematics()));
     }
 
     /** The settings of the server. */

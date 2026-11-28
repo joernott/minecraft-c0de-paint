@@ -6,9 +6,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.stream.Stream;
 
 /**
@@ -24,9 +24,9 @@ public final class SchematicFolder {
 
     private SchematicFolder() {}
 
-    /** The bytes of a schematic. */
+    /** The bytes of a schematic or a canvas file. */
     public static byte[] read(Path root, String name, long maxBytes) {
-        Path file = inside(root, SchematicNames.file(name), name);
+        Path file = inside(root, SchematicNames.any(name), name);
         if (!Files.isRegularFile(file)) {
             throw new PaintException(PaintError.SCHEMATIC_NOT_FOUND, "There is no schematic " + name);
         }
@@ -56,17 +56,14 @@ public final class SchematicFolder {
         List<String> names = new ArrayList<>();
         try (Stream<Path> files = Files.walk(folder, MAX_DEPTH)) {
             files.filter(Files::isRegularFile)
-                    .filter(file -> {
-                        String lower = file.getFileName().toString().toLowerCase(Locale.ROOT);
-                        return lower.endsWith(".litematic") || lower.endsWith(".nbt");
-                    })
+                    .filter(file -> SchematicNames.listed(file.getFileName().toString()))
                     .limit(MAX_NAMES)
                     .forEach(file -> {
                         Path real = real(file);
                         if (real.startsWith(realRoot)) {
                             String name = realRoot.relativize(real).toString().replace('\\', '/');
                             try {
-                                names.add(SchematicNames.file(name));
+                                names.add(SchematicNames.any(name));
                             } catch (IllegalArgumentException e) {
                                 // A name that a program couldn't read anyway
                             }
@@ -76,6 +73,58 @@ public final class SchematicFolder {
             throw new PaintException(PaintError.SCHEMATIC_NOT_FOUND, "The folder can't be read: " + e.getMessage());
         }
         return String.join("\n", names).getBytes(StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Writes a schematic or a canvas file (tasks 9.11 and 9.12): only inside the folder, which is created if needed,
+     * with its subfolders. The file is written next to its place first and then moved there, so a reader never sees
+     * half a file.
+     *
+     * @param overwrite false to refuse a file that exists (SCHEMATIC_EXISTS)
+     */
+    public static void write(Path root, String name, byte[] bytes, boolean overwrite) {
+        String checked = SchematicNames.any(name);
+        try {
+            Files.createDirectories(root);
+        } catch (IOException e) {
+            throw new PaintException(
+                    PaintError.SCHEMATIC_NOT_FOUND, "The folder schematics can't be created: " + e.getMessage());
+        }
+        Path file = inside(root, checked, name);
+        if (Files.exists(file) && !overwrite) {
+            throw new PaintException(PaintError.SCHEMATIC_EXISTS, name + " exists already");
+        }
+        if (Files.isDirectory(file)) {
+            throw new PaintException(PaintError.SCHEMATIC_EXISTS, name + " is a folder");
+        }
+        try {
+            Path parent = file.getParent();
+            Files.createDirectories(parent);
+            // The folders that were created must still lie inside, also if one of them is a link
+            if (!real(parent).startsWith(real(root))) {
+                throw new IllegalArgumentException(name + " leads out of the folder schematics");
+            }
+            Path temporary = Files.createTempFile(parent, ".c0de_paint-", ".tmp");
+            try {
+                Files.write(temporary, bytes);
+                if (!overwrite) {
+                    Files.move(temporary, file);
+                } else {
+                    try {
+                        Files.move(
+                                temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                    } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                        Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
+                    }
+                }
+            } finally {
+                Files.deleteIfExists(temporary);
+            }
+        } catch (java.nio.file.FileAlreadyExistsException e) {
+            throw new PaintException(PaintError.SCHEMATIC_EXISTS, name + " exists already");
+        } catch (IOException e) {
+            throw new PaintException(PaintError.SCHEMATIC_NOT_FOUND, name + " can't be written: " + e.getMessage());
+        }
     }
 
     /** The path of a checked name, which must lie inside the folder even after links are followed. */

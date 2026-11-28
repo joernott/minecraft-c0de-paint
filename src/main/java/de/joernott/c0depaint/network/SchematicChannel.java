@@ -13,6 +13,7 @@ public final class SchematicChannel implements PendingFiles.Channel {
     public static void register() {
         Platform.INSTANCE.registerClientbound(SchematicRequestPayload.TYPE, SchematicRequestPayload.CODEC);
         Platform.INSTANCE.registerClientbound(SchematicCancelPayload.TYPE, SchematicCancelPayload.CODEC);
+        Platform.INSTANCE.registerClientbound(SchematicWritePayload.TYPE, SchematicWritePayload.CODEC);
         Platform.INSTANCE.registerServerbound(
                 SchematicAnswerPayload.TYPE,
                 SchematicAnswerPayload.CODEC,
@@ -36,6 +37,14 @@ public final class SchematicChannel implements PendingFiles.Channel {
         ServerPlayer online = server.getPlayerList().getPlayer(player);
         if (online != null) {
             Platform.INSTANCE.sendToPlayer(online, request);
+        }
+    }
+
+    @Override
+    public void send(MinecraftServer server, UUID player, SchematicWritePayload part) {
+        ServerPlayer online = server.getPlayerList().getPlayer(player);
+        if (online != null) {
+            Platform.INSTANCE.sendToPlayer(online, part);
         }
     }
 

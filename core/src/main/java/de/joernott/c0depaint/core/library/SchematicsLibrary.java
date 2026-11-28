@@ -19,6 +19,7 @@ import de.joernott.c0depaint.core.canvas.Replacements;
 import de.joernott.c0depaint.core.config.PaintConfig;
 import de.joernott.c0depaint.core.schematic.Schematic;
 import de.joernott.c0depaint.core.schematic.SchematicNames;
+import de.joernott.c0depaint.core.schematic.SchematicWriter;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +48,52 @@ public final class SchematicsLibrary implements Library {
 
         /** Lists the schematics of a folder and its subfolders, as names relative to {@code schematics}. */
         NativeResult list(NativeCall call, String folder, Function<List<String>, NativeResult> then);
+
+        /**
+         * Writes a file (tasks 9.11 and 9.12) and then returns what {@code then} gives; the process may wait
+         * meanwhile, then the function is called again in the next steps until the file is written.
+         *
+         * @param name the checked name of the file
+         * @param overwrite false to raise SCHEMATIC_EXISTS for a file that exists
+         */
+        NativeResult write(NativeCall call, String name, byte[] bytes, boolean overwrite, Supplier<NativeResult> then);
+
+        /** No files, for libraries without a folder (the unit tests of c0de_paint/cpaint). */
+        Files NONE = new Files() {
+            @Override
+            public NativeResult read(NativeCall call, String name, long maxBytes, Function<byte[], NativeResult> then) {
+                throw unavailable();
+            }
+
+            @Override
+            public NativeResult list(NativeCall call, String folder, Function<List<String>, NativeResult> then) {
+                throw unavailable();
+            }
+
+            @Override
+            public NativeResult write(
+                    NativeCall call, String name, byte[] bytes, boolean overwrite, Supplier<NativeResult> then) {
+                throw unavailable();
+            }
+
+            private PaintException unavailable() {
+                return new PaintException(PaintError.CLIENT_UNAVAILABLE, "There is no folder schematics here");
+            }
+        };
+    }
+
+    /**
+     * Writes a file whose bytes {@code bytes} makes once: they are kept while the process waits for the client
+     * (task 9.11).
+     */
+    static NativeResult writeFile(
+            NativeCall call, Files files, String name, boolean overwrite, Supplier<byte[]> bytes) {
+        byte[] data = call.state() instanceof byte[] kept ? kept : bytes.get();
+        NativeResult result = files.write(call, name, data, overwrite, NativeResult::none);
+        if (result.retry()) {
+            call.setState(data);
+        }
+        return result;
     }
 
     /** What only the server knows: the data fixer, its blocks and items. */
@@ -80,7 +127,23 @@ public final class SchematicsLibrary implements Library {
         default Block valid(Block block) {
             return block;
         }
+
+        /**
+         * The data version of the blocks that EXPORT_SCHEMATIC writes (task 9.11); without Minecraft that of 1.21.1,
+         * the oldest version of the mod, so that every version reads the files and upgrades them.
+         */
+        default int dataVersion() {
+            return RUNNER_DATA_VERSION;
+        }
+
+        /** The type of the block entity of a block, like "minecraft:sign" for an oak_wall_sign, or null. */
+        default String blockEntityType(Block block) {
+            return null;
+        }
     }
+
+    /** The data version of Minecraft 1.21.1. */
+    public static final int RUNNER_DATA_VERSION = 3955;
 
     private final Supplier<PaintConfig> config;
     private final Files files;
@@ -178,6 +241,30 @@ public final class SchematicsLibrary implements Library {
                         }),
                         Args.text("file"),
                         replaceParameter()));
+        Args.add(
+                functions,
+                Args.function(
+                        "EXPORT_SCHEMATIC",
+                        List.of(),
+                        call -> {
+                            String name = SchematicNames.file(((StringValue) call.argument("file")).value());
+                            boolean overwrite = Args.flag(call, "overwrite");
+                            Canvas canvas = Args.canvas(call, "canvas");
+                            long max = config.get().get(PaintConfig.MAX_SCHEMATIC_SIZE);
+                            return writeFile(
+                                    call,
+                                    files,
+                                    name,
+                                    overwrite,
+                                    () -> SchematicWriter.write(
+                                            name,
+                                            canvas,
+                                            new SchematicWriter.Info(
+                                                    server.dataVersion(), "c0de paint", server::blockEntityType, max)));
+                        },
+                        Args.canvas("canvas"),
+                        Args.text("file"),
+                        Args.flag("overwrite", false)));
         Args.add(
                 functions,
                 Args.function(

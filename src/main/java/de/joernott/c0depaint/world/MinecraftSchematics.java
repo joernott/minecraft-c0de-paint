@@ -22,7 +22,8 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * What c0de_paint/schematics needs of Minecraft (task 9.6): the data fixer for schematics of older versions, the
- * blocks of the server and the items that build them.
+ * blocks of the server and the items that build them; for EXPORT_SCHEMATIC the data version and the types of block
+ * entities (task 9.11).
  */
 public final class MinecraftSchematics implements SchematicsLibrary.Server {
     private static final MinecraftWorld WORLD = new MinecraftWorld();
@@ -127,6 +128,36 @@ public final class MinecraftSchematics implements SchematicsLibrary.Server {
     @Override
     public Block valid(Block block) {
         return WORLD.valid(block);
+    }
+
+    @Override
+    public int dataVersion() {
+        return CURRENT;
+    }
+
+    /** The types of block entities by block id; empty for blocks without one. */
+    private static final Map<String, java.util.Optional<String>> TYPES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    @Override
+    public String blockEntityType(Block block) {
+        return TYPES.computeIfAbsent(block.id(), id -> {
+                    ResourceLocation key = ResourceLocation.tryParse(id);
+                    if (key == null || !BuiltInRegistries.BLOCK.containsKey(key)) {
+                        return java.util.Optional.empty();
+                    }
+                    BlockState state = MinecraftWorld.registered(key).defaultBlockState();
+                    if (!(state.getBlock() instanceof net.minecraft.world.level.block.EntityBlock entityBlock)) {
+                        return java.util.Optional.empty();
+                    }
+                    net.minecraft.world.level.block.entity.BlockEntity blockEntity =
+                            entityBlock.newBlockEntity(net.minecraft.core.BlockPos.ZERO, state);
+                    if (blockEntity == null) {
+                        return java.util.Optional.empty();
+                    }
+                    ResourceLocation type = BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(blockEntity.getType());
+                    return java.util.Optional.ofNullable(type).map(ResourceLocation::toString);
+                })
+                .orElse(null);
     }
 
     /** The block state of a block, or null if the server doesn't know the block or its states. */

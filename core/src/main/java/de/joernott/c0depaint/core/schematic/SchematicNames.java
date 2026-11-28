@@ -20,11 +20,54 @@ public final class SchematicNames {
      */
     public static String file(String name) {
         String checked = path(name, false);
-        String lower = checked.toLowerCase(Locale.ROOT);
-        if (!lower.endsWith(".litematic") && !lower.endsWith(".nbt")) {
-            throw new IllegalArgumentException("The schematic " + checked + " is neither a .litematic nor a .nbt file");
+        if (!schematic(checked)) {
+            throw new IllegalArgumentException("The schematic " + checked + " is not a .litematic, .nbt or .bp file");
         }
         return checked;
+    }
+
+    /**
+     * Checks the name of a canvas file of LOAD_CANVAS and SAVE_CANVAS (task 9.12); a name without the extension
+     * {@code .canvas} gets it.
+     *
+     * @throws IllegalArgumentException with the reason if the name isn't allowed
+     */
+    public static String canvas(String name) {
+        String full = name != null
+                        && !name.isEmpty()
+                        && !name.toLowerCase(Locale.ROOT).endsWith(CANVAS)
+                ? name + CANVAS
+                : name;
+        return path(full, false);
+    }
+
+    /**
+     * Checks a name that the client reads or writes for the server: a schematic or a canvas file. Nothing else of the
+     * folder can be read or written.
+     *
+     * @throws IllegalArgumentException with the reason if the name isn't allowed
+     */
+    public static String any(String name) {
+        String checked = path(name, false);
+        if (!schematic(checked) && !checked.toLowerCase(Locale.ROOT).endsWith(CANVAS)) {
+            throw new IllegalArgumentException(
+                    checked + " is not a .litematic, .nbt, .bp or .canvas file; only these are read and written");
+        }
+        return checked;
+    }
+
+    /** The extension of the files of canvases. */
+    public static final String CANVAS = ".canvas";
+
+    /** True for the names of the files that c0de_paint/schematics lists. */
+    public static boolean listed(String name) {
+        String lower = name.toLowerCase(Locale.ROOT);
+        return schematic(lower) || lower.endsWith(CANVAS);
+    }
+
+    private static boolean schematic(String name) {
+        String lower = name.toLowerCase(Locale.ROOT);
+        return lower.endsWith(".litematic") || lower.endsWith(".nbt") || lower.endsWith(".bp");
     }
 
     /**
