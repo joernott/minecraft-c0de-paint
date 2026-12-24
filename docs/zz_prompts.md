@@ -146,3 +146,9 @@ hoew do I tell the program to ignore blocks that don't exist in game?
 my tests were fine. Please also add support for Axioms .ab files and add an EXPORT_SCHEMATIC function. the main cpaint library should also get two functions "LOD_CANVAS" and "SAVE_CANVAS" that store a canvas as yaml file with the suffix ".canvas" into the schematic folder
 
 your example shows "plans/house". I would like you to actually refuse any file name that contains characters like ":", "/" or "\" in it. When reading or writing canvasses or schematics, there should be no way of escaping the schematics folder
+
+Go ahead with the release once the tests are green
+
+The tag has been pushed, continue with www-c0de
+
+(prompt in minecraft-c0de, 2026-12-24) please implement 22.1 and also run the smoke tests, I fixed the connection speed issue. Then publish 0.7.3 and proceed with optimizing c0de-net and c0de-paint as well

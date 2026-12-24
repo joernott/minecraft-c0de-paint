@@ -49,6 +49,7 @@ A task is done when
 | 7 | Rendering | RENDER_CANVAS puts canvases into the world; canvases are copied from the world |✅ |
 | 8 | Documentation and release 0.1.0 | Handbook in English and German, runner library, release, c0de.at |  |
 | 9 | Schematics and release 0.2.0 | The issues found for c0de.at are fixed; BLOCK carries block entity data; the library `c0de_paint/schematics` reads Litematica, Create and Axiom schematics, lists their items and the blocks the server lacks, and exports canvases; canvas files (SAVE_CANVAS, LOAD_CANVAS) | ✅ |
+| 10 | Memory and c0de 0.7.3 | The memory of the mod is measured (0.5 MB of a NeoForge server, nothing to gain); c0de paint is built and tested against c0de 0.7.3, whose runner names the errors of the library |  |
 
 ## Sprint 0: Concept and plan
 
@@ -183,6 +184,16 @@ A task is done when
 | 9.11 | **EXPORT_SCHEMATIC** in c0de_paint/schematics: a canvas as `.litematic`, `.nbt` or `.bp`, chosen by the extension, into the folder `schematics` of the client of the player (a new payload with the file in parts); an SNBT reader for the block data; the data version of the server and the types of the block entities; `overwrite` and SCHEMATIC_EXISTS (1108); the client setting `allowSchematicWrites`; the runner writes into its folder.    Done on 2026-11-28: `SchematicWriter` (all three formats, a gray PNG for Axiom), `Nbt.parse` (SNBT), `SchematicWritePayload`, `SchematicFolder.write` (temporary file, then moved), `MinecraftSchematics.blockEntityType`; tests of the round trip through every format, GameTest `canvasesAreExportedAndSaved`. | ✅ |
 | 9.12 | **LOAD_CANVAS and SAVE_CANVAS** in c0de_paint/cpaint: a canvas as a YAML file with the extension `.canvas` in the folder `schematics`, readable and editable (a palette, rows of voxels along x); the same way to the client as 9.11; SCHEMATIC_LIST also lists `.canvas` files. Handbook in English and German for 9.10 to 9.12.    Done on 2026-11-28: `CanvasFile` with SnakeYAML Engine (compileOnly, embedded by c0de); the constants of the file errors also in c0de_paint/cpaint; the book generator keeps the language of YAML blocks. | ✅ |
 | 9.13 | **Plain file names** (asked by the user on 2026-11-28): names with `:`, `/` or `\` are refused when reading or writing canvases and schematics, so there is no way out of the folder `schematics`. No subfolders: SCHEMATIC_LIST loses its parameter `folder` and lists only the folder itself; also refused: the other characters Windows doesn't allow, names that start or end with a dot or a space, the device names of Windows; files that are links are neither read, written nor listed, and every file must have the real folder as its parent. Tests in `core`, the runner (with a link to a file outside, on Linux) and the GameTests; handbook, concept.    Done on 2026-11-28: `SchematicNames` checks plain names, `SchematicFolder` reads, writes and lists only regular files directly in the real folder; test `linksDontLeadOutOfTheFolder` ran on the VM (Linux). | ✅ |
+
+## Sprint 10: Memory and c0de 0.7.3
+
+**Goal:** c0de paint takes as little memory as it can in a modpack, and it is built against c0de 0.7.3. Requested by the user on 2026-12-24 after the same work on c0de (c0de sprint 22: "proceed with optimizing c0de-net and c0de-paint as well"). Nothing changes for players, so there is no release.
+
+| Task | Description | Done |
+|---|---|:---:|
+| 10.1 | **Measurement:** the memory of a dedicated NeoForge 1.21.1 server (Java 21, 2 GB of heap, idle for 90 s after the start, heap after two forced garbage collections, two runs each; the method of c0de task 22.3).  Done on 2026-12-24: with c0de 0.7.3 162.2 and 162.4 MB, with c0de 0.7.3 and c0de paint 0.2.0 162.6 and 162.9 MB: c0de paint takes about 0.5 MB, which are its loaded classes and its handbook. The mod jar (0.4 MB) embeds no libraries; the YAML of the canvas files is read with the snakeyaml of c0de. Canvases store sections with a palette, only for content, and copies are copy on write (task 3.2); they exist only while programs use them. Nothing to change. | ✅ |
+| 10.2 | c0de paint is built and tested against c0de 0.7.3 (`deps.c0de`); `deps.c0de_min` stays 0.7.0. The development runs of Fabric before 26.1 need only snakeyaml any more: c0de 0.7.3 has no embedded kdbx and Bouncy Castle. The runner of c0de 0.7.3 names the errors of libraries in its report (c0de task 22.1, the open point of 9.1.7): the test `theReportNamesTheErrorsOfTheLibrary` of the runner library expects `name: CANVAS_LIMIT`.  Done on 2026-12-24. | ✅ |
+| 10.3 | Tests on all nodes: unit tests, runner, GameTests locally and on the VM; CI after the push, which waits for the consent of the user.  Locally on 2026-12-25: `./gradlew build` (the unit tests of `core` and the runner, formatting) and the GameTests of all ten nodes with new test worlds pass (76 tests on 1.21.1-fabric, 14 on 1.21.1-neoforge, 77 on each of the others). Open: the VM and CI. |  |
 
 ## Risks
 

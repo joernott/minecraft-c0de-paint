@@ -223,6 +223,39 @@ class PaintRunnerLibrariesTest {
                 """, Files.readString(file, StandardCharsets.UTF_8));
     }
 
+    /**
+     * The report of the program runner names the errors of the library, like those of c0de (task 10.2, c0de 0.7.3).
+     */
+    @Test
+    void theReportNamesTheErrorsOfTheLibrary() {
+        String program = """
+                PROGRAM far
+                NOOP
+                INCLUDE c0de_paint/cpaint
+                NOOP
+                FUNCTION main
+                BEGIN
+                    VARIABLE c TYPE c0de_paint/cpaint/CANVAS
+                    VARIABLE a STRUCT c0de_paint/cpaint/POINT
+                    VARIABLE b STRUCT c0de_paint/cpaint/POINT
+                    ASSIGN b.x 2000000000 ;
+                    CALL c0de_paint/cpaint/DRAW_BOX
+                        PARAMETER canvas c ;
+                        PARAMETER from a ;
+                        PARAMETER to b ;
+                END FUNCTION
+                """;
+        Map<String, Object> report = de.joernott.c0de.core.runner.ProgramRunner.run(
+                program,
+                de.joernott.c0de.core.runner.ProgramRunner.Options.DEFAULT,
+                de.joernott.c0de.core.runner.ProgramRunner.libraries());
+        assertEquals(true, report.get("valid"), () -> "" + report.get("problems"));
+        Map<?, ?> error = (Map<?, ?>) report.get("error");
+        assertEquals(
+                (long) de.joernott.c0depaint.core.PaintError.CANVAS_LIMIT.code(), error.get("code"), () -> "" + report);
+        assertEquals("CANVAS_LIMIT", error.get("name"));
+    }
+
     /** The complete programs of the handbook, in English and German, are valid with the library (task 8.1). */
     @Test
     void handbookProgramsAreValid() throws IOException {
