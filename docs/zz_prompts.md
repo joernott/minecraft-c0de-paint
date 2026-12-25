@@ -152,3 +152,7 @@ Go ahead with the release once the tests are green
 The tag has been pushed, continue with www-c0de
 
 (prompt in minecraft-c0de, 2026-12-24) please implement 22.1 and also run the smoke tests, I fixed the connection speed issue. Then publish 0.7.3 and proceed with optimizing c0de-net and c0de-paint as well
+
+## 2026-12-25 – Pushing sprint 10 and releasing c0de net 0.4.1
+
+yes, push both and release c0de net 0.4.1. Before that, check for library updates, Dependabot pull reqests etc
