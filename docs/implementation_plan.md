@@ -50,7 +50,7 @@ A task is done when
 | 8 | Documentation and release 0.1.0 | Handbook in English and German, runner library, release, c0de.at |  |
 | 9 | Schematics and release 0.2.0 | The issues found for c0de.at are fixed; BLOCK carries block entity data; the library `c0de_paint/schematics` reads Litematica, Create and Axiom schematics, lists their items and the blocks the server lacks, and exports canvases; canvas files (SAVE_CANVAS, LOAD_CANVAS) | ✅ |
 | 10 | Memory and c0de 0.7.3 | The memory of the mod is measured (0.5 MB of a NeoForge server, nothing to gain); c0de paint is built and tested against c0de 0.7.3, whose runner names the errors of the library | ✅ |
-| 11 | c0de 0.7.4 (0.2.1) | Built and tested against c0de 0.7.4 and released as 0.2.1 |  |
+| 11 | c0de 0.7.4 (0.2.1) | Built and tested against c0de 0.7.4 and released as 0.2.1 | ✅ |
 
 ## Sprint 0: Concept and plan
 
@@ -205,7 +205,7 @@ A task is done when
 |---|---|:---:|
 | 11.1 | `deps.c0de` 0.7.4 (`deps.c0de_min` stays 0.7.0), Loom back-compat 0.4.3 → 0.4.4. No open Dependabot pull requests; the other libraries and loaders are the newest.  | ✅ |
 | 11.2 | Tests on all nodes: unit tests, runner, GameTests locally and on the VM, CI.   Done on 2026-12-26 for commit e9628a6: locally and on the VM `./gradlew build` and the GameTests of all ten nodes pass with new test worlds (76 tests on 1.21.1-fabric, 14 on 1.21.1-neoforge, 77 on each of the others); CI on GitHub passes. | ✅ |
-| 11.3 | Release 0.2.1 (patch release, requested by the user on 2026-12-26): version, changelog. |  |
+| 11.3 | Release 0.2.1 (patch release, requested by the user on 2026-12-26): version, changelog.   Released on 2026-12-26 from commit eb8a449 (tag v0.2.1): the release workflow built and tested every node and published the GitHub pre-release (21 files), Modrinth (client and server) and CurseForge. | ✅ |
 
 ## Risks
 
