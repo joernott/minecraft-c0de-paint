@@ -3,7 +3,7 @@
 mod.id = "c0de_paint"
 mod.name = "c0de paint"
 mod.group = "de.joernott.c0depaint"
-mod.version = "0.2.0"
+mod.version = "0.2.1"
 mod.description = "Drawing library for c0de: c0de_paint/cpaint draws lines, shapes and bodies into canvases, transforms them and builds them in the world."
 mod.authors = "Jörn Ott"
 mod.license = "BSD-3-Clause"
@@ -15,7 +15,7 @@ publish.modrinth_id = "zuHwh3ir"
 publish.curseforge_id = "1822987"
 
 # The version of c0de the mod is built and tested against
-deps.c0de = "0.7.3"
+deps.c0de = "0.7.4"
 # The oldest version of c0de the mod works with: the mod requires it or any later version with the same major
 # version. 0.7.0 introduced library types (docs/concept.md#types).
 deps.c0de_min = "0.7.0"

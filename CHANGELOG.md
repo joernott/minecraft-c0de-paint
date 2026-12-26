@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+Built and tested against c0de 0.7.4. It still requires c0de 0.7.0 or later.
+
+- Built against c0de 0.7.4, which updates the libraries of its vault; nothing changes in what the mod does.
+
 ## 0.2.0
 
 Schematics, block data and fixes from the recipes of c0de.at. It requires c0de 0.7.0 or later.

@@ -15,7 +15,7 @@ public final class C0dePaint {
     public static final String MOD_ID = "c0de_paint";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
     /** The version of the mod (mod.version in stonecutter.properties.toml). */
-    public static final String VERSION = /*$ mod_version*/"0.2.0";
+    public static final String VERSION = /*$ mod_version*/"0.2.1";
     /** The built-in constant with the version of the mod, like C0DE_NET_VERSION (task 9.1.7). */
     public static final String VERSION_CONSTANT = "C0DE_PAINT_VERSION";
 

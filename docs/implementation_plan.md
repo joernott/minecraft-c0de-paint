@@ -50,6 +50,7 @@ A task is done when
 | 8 | Documentation and release 0.1.0 | Handbook in English and German, runner library, release, c0de.at |  |
 | 9 | Schematics and release 0.2.0 | The issues found for c0de.at are fixed; BLOCK carries block entity data; the library `c0de_paint/schematics` reads Litematica, Create and Axiom schematics, lists their items and the blocks the server lacks, and exports canvases; canvas files (SAVE_CANVAS, LOAD_CANVAS) | ✅ |
 | 10 | Memory and c0de 0.7.3 | The memory of the mod is measured (0.5 MB of a NeoForge server, nothing to gain); c0de paint is built and tested against c0de 0.7.3, whose runner names the errors of the library | ✅ |
+| 11 | c0de 0.7.4 (0.2.1) | Built and tested against c0de 0.7.4 and released as 0.2.1 |  |
 
 ## Sprint 0: Concept and plan
 
@@ -195,6 +196,16 @@ A task is done when
 | 10.2 | c0de paint is built and tested against c0de 0.7.3 (`deps.c0de`); `deps.c0de_min` stays 0.7.0. The development runs of Fabric before 26.1 need only snakeyaml any more: c0de 0.7.3 has no embedded kdbx and Bouncy Castle. The runner of c0de 0.7.3 names the errors of libraries in its report (c0de task 22.1, the open point of 9.1.7): the test `theReportNamesTheErrorsOfTheLibrary` of the runner library expects `name: CANVAS_LIMIT`.  Done on 2026-12-24. | ✅ |
 | 10.2.1 | Library updates: Gradle 9.9.4 and Stonecutter 0.10.1 as in c0de and c0de net (Dependabot pull request 2 offers Gradle 9.9.3 and closes when main has the update), the latest Fabric API and NeoForge of every node for building and testing. SnakeYAML Engine and JUnit are the newest. | ✅ |
 | 10.3 | Tests on all nodes: unit tests, runner, GameTests locally and on the VM; CI after the push, which waits for the consent of the user.  Locally on 2026-12-25: `./gradlew build` (the unit tests of `core` and the runner, formatting) and the GameTests of all ten nodes with new test worlds pass (76 tests on 1.21.1-fabric, 14 on 1.21.1-neoforge, 77 on each of the others). On the VM on 2026-12-25 (commit 61ed09d): `./gradlew build` and the GameTests of all ten nodes pass with the same numbers. After task 10.2.1 (commit 4ad1567) on 2026-12-25: locally `./gradlew build` and the GameTests of all ten nodes pass with the same numbers; CI on GitHub passes (formatting, unit tests on Linux and Windows, GameTests of all ten nodes). On the VM on 2026-12-26 (commit 4ad1567): `./gradlew build` and the GameTests of all ten nodes pass with the same numbers; the VM downloads at about 36 MB/s since the host's Wi-Fi adapter has no Receive Segment Coalescing. | ✅ |
+
+## Sprint 11: c0de 0.7.4
+
+**Goal:** built and tested against c0de 0.7.4 and released as 0.2.1 (requested by the user on 2026-12-26).
+
+| Task | Description | Done |
+|---|---|:---:|
+| 11.1 | `deps.c0de` 0.7.4 (`deps.c0de_min` stays 0.7.0), Loom back-compat 0.4.3 → 0.4.4. No open Dependabot pull requests; the other libraries and loaders are the newest. |  |
+| 11.2 | Tests on all nodes: unit tests, runner, GameTests locally and on the VM, CI. |  |
+| 11.3 | Release 0.2.1 (patch release, requested by the user on 2026-12-26): version, changelog. |  |
 
 ## Risks
 
