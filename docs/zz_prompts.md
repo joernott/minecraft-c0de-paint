@@ -156,3 +156,9 @@ The tag has been pushed, continue with www-c0de
 ## 2026-12-25 – Pushing sprint 10 and releasing c0de net 0.4.1
 
 yes, push both and release c0de net 0.4.1. Before that, check for library updates, Dependabot pull reqests etc
+
+## 2026-12-26 – The VM is back
+
+the vm crashed due to out of memory issues. I've restarted it
+
+I restarted Windows and the VM is back
